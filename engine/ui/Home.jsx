@@ -6,7 +6,7 @@ const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'урок' : [2, 3, 4].i
 
 const BADGE = { [LESSON_DONE]: '✓ пройден', [LESSON_STARTED]: '● начат', [LESSON_RETURN]: '↺ вернуться' };
 
-export function Home({ data, state, update, onOpen, onReview, onSettings, onNotes }) {
+export function Home({ data, state, update, linkMessage, onOpen, onReview, onSettings, onNotes }) {
   const openAll = state.set.openAll !== false;
   const bySection = {};
   for (const l of data.index) (bySection[l.sec] ??= []).push(l);
@@ -44,6 +44,7 @@ export function Home({ data, state, update, onOpen, onReview, onSettings, onNote
         </div>
       </header>
 
+      {linkMessage && <p class="feedback warn" role="status">{linkMessage}</p>}
       <section class="overview">
         <div class="nums">
           <span class="big">

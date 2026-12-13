@@ -261,7 +261,7 @@
 - `m: lagrange | spline | ls:3` — способ; число после `ls:` — степень многочлена
 - `noise: N` — шум данных · `drag: 1`
 - **out:** `nodes`, `maxerr`, `deg`
-- **Реализован частично** (`engine/widgets/interp.js`): `lagrange`, `ls:K`, узлы `equi` и `cheb`, `maxerr`; сплайн, `noise`, `drag` не сделаны.
+- **Реализован частично** (`engine/widgets/interp.js`): `lagrange`, натуральный кубический `spline`, `ls:K`, узлы `equi` и `cheb`, `maxerr`; `pts`, `noise`, `drag` не сделаны.
 
 ### lp · P1
 - `cons: ['x+2*y<=8', 'x>=0', 'y>=0']` · `obj: 'max 3*x+2*y'`

@@ -1,4 +1,4 @@
-# Карточки ядра раздела nm (численные методы). Источник: docs/COURSE_MAP.md.
+# Карточки раздела nm (численные методы). Источник: docs/COURSE_MAP.md.
 nm.float:
   t: 'Числа с плавающей точкой и погрешности'
   goal: 'Умею вычислять абсолютную и относительную погрешности.'
@@ -132,3 +132,104 @@ nm.ode:
   min: 25
   w:
   - slope
+nm.fixed:
+  t: 'Простая итерация и сжимающие отображения'
+  goal: 'Умею делать шаг простой итерации и находить неподвижную точку.'
+  pre:
+  - nm.root
+  g:
+  - nm-fixed
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.fixed.slope
+  n: 5
+  w:
+  - iter
+  p: ext
+nm.spline:
+  t: 'Кубические сплайны'
+  goal: 'Умею объяснить условия гладкой склейки натурального сплайна.'
+  pre:
+  - nm.interp
+  g:
+  - nm-spline
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.spline.joins
+  n: 5
+  w:
+  - interp
+  p: ext
+nm.iter:
+  t: 'Методы Якоби и Гаусса–Зейделя'
+  goal: 'Умею делать шаги Якоби и Гаусса–Зейделя.'
+  pre:
+  - nm.lu
+  - la.norm
+  - la.eig
+  g:
+  - nm-iter
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.iter.old
+  n: 5
+  p: ext
+nm.lsq:
+  t: 'МНК: QR против нормальных уравнений'
+  goal: 'Умею решить малую задачу МНК по готовому QR-разложению.'
+  pre:
+  - la.proj
+  - nm.cond
+  g:
+  - nm-lsq
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.lsq.square
+  n: 5
+  p: ext
+nm.eig:
+  t: 'Степенной метод и QR-алгоритм'
+  goal: 'Умею сделать степенную итерацию и оценить изменение направления.'
+  pre:
+  - la.eig
+  - nm.cond
+  g:
+  - nm-eig
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.eig.start
+  n: 5
+  p: ext
+nm.mc:
+  t: 'Метод Монте-Карло'
+  goal: 'Умею оценить интеграл по среднему значению в случайных точках.'
+  pre:
+  - pr.lln
+  - c1.riem
+  g:
+  - nm-mc
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.mc.rate
+  n: 5
+  w:
+  - sample
+  p: ext

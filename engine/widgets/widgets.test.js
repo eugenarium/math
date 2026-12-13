@@ -193,6 +193,17 @@ test('interp: феномен Рунге — чебышёвские узлы то
   assert.ok(c < e / 5);
 });
 
+test('interp: натуральный сплайн интерполирует узлы и сглаживает смену отрезков', () => {
+  const spline = interp.naturalSpline([2, 1, 0], [0, 1, 0]);
+  assert.deepEqual([0, 1, 2].map(spline), [0, 1, 0]);
+  assert.equal(spline(0.5), 0.6875);
+  assert.equal(spline(1.5), spline(0.5));
+  const h = 1e-4;
+  assert.ok(Math.abs((spline(0) - 2 * spline(h) + spline(2 * h)) / h ** 2) < 0.001);
+  assert.ok(Math.abs((spline(1 + h) - spline(1)) - (spline(1) - spline(1 - h))) < 1e-6);
+  assert.equal(interp.naturalSpline([0, 2], [4, 8])(1), 6);
+});
+
 test('lp: допустимая область и оптимум', () => {
   const poly = lp.polygon(['x+2*y<=8', 'x>=0', 'y>=0', '3*x+y<=9'].map(lp.parseCons), [0, 8]);
   assert.equal(poly.length, 4);

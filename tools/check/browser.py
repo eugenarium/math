@@ -1,0 +1,190 @@
+"""Проверка уроков через интерфейс курса в Chromium при ширине экрана телефона."""
+
+import os
+import re
+import socket
+import subprocess
+import time
+from pathlib import Path
+from urllib.request import urlopen
+
+import yaml
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SECTIONS = ('gr', 'nm', 'de')
+
+
+def button(page, name):
+    return page.get_by_role('button', name=name, exact=True)
+
+
+def move_slider(slider, value):
+    slider.evaluate(
+        '(el, value) => { el.value = value; el.dispatchEvent(new Event("input", { bubbles: true })); }',
+        value,
+    )
+
+
+def exercise_widget(page, step):
+    widget = page.locator('.widget')
+    name = step['w']
+    if name == 'matrix':
+        button(page, 'Все шаги').click()
+        expect(widget).to_contain_text('Перестановки')
+        return
+    expect(widget.locator('canvas')).to_be_visible()
+    if name == 'graph':
+        status = widget.locator('[aria-live]')
+        if 'algo' in step:
+            for _ in range(10):
+                button(widget, 'Шаг').click()
+            expect(status).not_to_have_text(re.compile('Нажми|отсутствует'))
+            button(widget, 'Назад').click()
+            button(widget, 'Сначала').click()
+            expect(status).to_contain_text('чтобы начать')
+        else:
+            button(widget, 'e').click()
+            expect(status).to_have_text('Степень вершины e: 0.')
+    elif name == 'slope':
+        slider = widget.locator('input[type=range]')
+        move_slider(slider, '0.3')
+        expect(slider).to_have_value('0.3')
+        widget.locator('canvas').tap(position={'x': 90, 'y': 85})
+    elif name == 'riemann':
+        button(widget, 'Симпсон').click()
+        expect(button(widget, 'Симпсон')).to_have_class('chip on')
+    if name != 'slope' and widget.locator('input[type=range]').count():
+        slider = widget.locator('input[type=range]').first
+        move_slider(slider, slider.get_attribute('max'))
+
+
+def solve(page, data):
+    if data['k'] == 'num':
+        value = format(data['a'], '.12f').rstrip('0').rstrip('.')
+        for key in value.translate(str.maketrans('-.', '−,')):
+            button(page, key).click()
+    elif data['k'] == 'mc':
+        for i, choice in enumerate(data['options']):
+            if choice['ok']:
+                page.locator('.option').nth(i).click()
+    elif data['k'] == 'spot':
+        page.locator('.steps.spot .step').nth(data['badIndex'] - 1).click()
+    else:
+        raise AssertionError(f'Нет браузерного сценария для типа задачи {data["k"]}')
+    button(page, 'Проверить').click()
+    expect(page.locator('.feedback.ok')).to_have_text('Верно.')
+    button(page, 'Дальше').click()
+
+
+def check_lesson(page, path, title):
+    lesson = yaml.safe_load(path.read_text())
+    page.locator('.lesson-row').filter(has_text=title).click()
+    expect(page.locator('.topbar .title strong')).to_have_text(title)
+    screens = [*lesson['int'], *lesson['def'], *lesson['ex']]
+    for step in screens:
+        if isinstance(step, dict):
+            if 'w' in step:
+                exercise_widget(page, step)
+            if 'ask' in step:
+                button(page, 'Показать ответ').click()
+                expect(page.locator('.predict .ans')).to_be_visible()
+            if 'x' in step and 'w' not in step:
+                for _ in lesson['pr'][step['x']]['sol'][1:]:
+                    button(page, 'Следующий шаг').click()
+                expect(page.locator('.example li').last).to_be_visible()
+        expect(page.locator('.katex-error')).to_have_count(0)
+        button(page, 'Далее').click()
+
+    error_heading = page.get_by_role('heading', name='Типичные ошибки')
+    for _ in range(15):
+        if error_heading.count():
+            break
+        expect(page.locator('.problem')).to_be_visible()
+        solve(page, page.evaluate('window.__inst'))
+    expect(error_heading).to_be_visible()
+    button(page, 'Далее').click()
+    expect(page.get_by_role('heading', name='Итог')).to_be_visible()
+    button(page, 'Завершить урок').click()
+    expect(page.locator('h1')).to_have_text('Матбук')
+
+
+def check_shared_lesson(context, page, url):
+    context.grant_permissions(['clipboard-read', 'clipboard-write'])
+    title = 'Графы, степени вершин и лемма о рукопожатиях'
+    page.locator('.lesson-row').filter(has_text=title).click()
+    button(page, 'Поделиться уроком').click()
+    expect(page.locator('.lesson-share .qr svg')).to_be_visible()
+    link = page.locator('.lesson-share .share-link').inner_text()
+    assert link == url + '#lesson/gr.basic', link
+    button(page, 'Скопировать ссылку').click()
+    expect(page.locator('.lesson-share [role=status]')).to_have_text('Ссылка скопирована.')
+    assert page.evaluate('navigator.clipboard.readText()') == link
+
+    recipient = context.new_page()
+    recipient.goto(link)
+    expect(recipient.locator('.topbar .title strong')).to_have_text(title)
+    button(recipient, 'К списку уроков').click()
+    expect(recipient.locator('h1')).to_have_text('Матбук')
+    expect(recipient).to_have_url(url)
+    recipient.goto(url + '#lesson/gr.flow')
+    expect(recipient.get_by_role('status')).to_have_text('Урок по этой ссылке пока недоступен.')
+    recipient.close()
+    button(page, 'К списку уроков').click()
+
+
+def run(url):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ.get('MATHBOOK_CHROMIUM'))
+        context = browser.new_context(**pw.devices['Pixel 7'])
+        context.add_init_script('Math.random = () => 0.53;')
+        page = context.new_page()
+        page_errors = []
+        page.on('pageerror', lambda error: page_errors.append(str(error)))
+        page.goto(url, wait_until='domcontentloaded')
+        check_shared_lesson(context, page, url)
+        total = 0
+        for section in SECTIONS:
+            cards = yaml.safe_load((ROOT / f'content/cards/{section}.yml').read_text())
+            for lesson_id, card in cards.items():
+                path = ROOT / f'content/lessons/{section}/{lesson_id}.yml'
+                check_lesson(page, path, card['t'])
+                assert not page_errors, (lesson_id, page_errors)
+                total += 1
+                print(f'{lesson_id}: OK', flush=True)
+        print(f'Проверено уроков: {total}', flush=True)
+
+
+def main():
+    if url := os.environ.get('MATHBOOK_TEST_URL'):
+        run(url)
+        return
+    with socket.socket() as reservation:
+        reservation.bind(('127.0.0.1', 0))
+        port = reservation.getsockname()[1]
+    url = f'http://127.0.0.1:{port}/'
+    vite = ROOT / 'node_modules/vite/bin/vite.js'
+    server = subprocess.Popen(
+        ['node', str(vite), '--host', '127.0.0.1', '--port', str(port), '--strictPort'],
+        cwd=ROOT,
+    )
+    try:
+        for _ in range(60):
+            if server.poll() is not None:
+                raise RuntimeError(f'Vite exited with code {server.returncode}')
+            try:
+                with urlopen(url, timeout=1):
+                    break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            raise TimeoutError('Vite did not start')
+        run(url)
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+if __name__ == '__main__':
+    main()

@@ -10,7 +10,7 @@ export const meta = {
     f: ['E', null, 'функция-эталон'],
     nodes: ['range', [2, 14, 5], 'число узлов: [min, max, начало]'],
     kind: ['enum', 'equi', 'equi — равномерные узлы; cheb — чебышёвские'],
-    m: ['str', 'lagrange', 'lagrange | ls:K — МНК-многочлен степени K'],
+    m: ['str', 'lagrange', 'lagrange | spline | ls:K — МНК-многочлен степени K'],
     x: ['range', [-1, 1], 'отрезок'],
   },
   out: ['nodes', 'maxerr', 'deg'],
@@ -38,6 +38,39 @@ export function lagrange(xs, ys) {
       s += t;
     }
     return s;
+  };
+}
+
+/** Натуральный кубический сплайн: вторые производные на обоих концах равны нулю. */
+export function naturalSpline(xs, ys) {
+  // Чебышёвские узлы строятся от правой границы к левой.
+  const pairs = xs.map((x, i) => [x, ys[i]]).sort((a, b) => a[0] - b[0]);
+  const x = pairs.map(([node]) => node);
+  const y = pairs.map(([, value]) => value);
+  const last = x.length - 1;
+  const h = x.slice(1).map((right, i) => right - x[i]);
+  if (last < 1 || h.some((width) => !(width > 0))) throw new Error('Для сплайна нужны различные узлы.');
+  const diagonal = new Array(x.length).fill(1);
+  const second = new Array(x.length).fill(0);
+  // Прямой ход прогонки для трёхдиагональной системы.
+  for (let i = 1; i < last; i++) {
+    const left = h[i - 1];
+    const right = h[i];
+    const ratio = i === 1 ? 0 : left / diagonal[i - 1];
+    diagonal[i] = 2 * (left + right) - ratio * left;
+    const change = (y[i + 1] - y[i]) / right - (y[i] - y[i - 1]) / left;
+    second[i] = 6 * change - ratio * second[i - 1];
+  }
+  for (let i = last - 1; i > 0; i--) {
+    second[i] = (second[i] - h[i] * second[i + 1]) / diagonal[i];
+  }
+  return (point) => {
+    const right = x.findIndex((node, i) => i > 0 && node >= point);
+    const i = right < 0 ? last - 1 : right - 1;
+    const a = (x[i + 1] - point) / h[i];
+    const b = (point - x[i]) / h[i];
+    return a * y[i] + b * y[i + 1]
+      + ((a ** 3 - a) * second[i] + (b ** 3 - b) * second[i + 1]) * h[i] ** 2 / 6;
   };
 }
 
@@ -71,8 +104,9 @@ const build = (params, scope, n) => {
   const xs = nodePoints(params.kind ?? 'equi', n, params.x ?? [-1, 1]);
   const ys = xs.map(f);
   const m = params.m ?? 'lagrange';
-  const deg = m.startsWith('ls:') ? Number(m.slice(3)) : n - 1;
-  const P = m.startsWith('ls:') ? lsq(xs, ys, deg) : lagrange(xs, ys);
+  const fit = m.startsWith('ls:');
+  const deg = fit ? Number(m.slice(3)) : m === 'spline' ? Math.min(3, n - 1) : n - 1;
+  const P = fit ? lsq(xs, ys, deg) : m === 'spline' ? naturalSpline(xs, ys) : lagrange(xs, ys);
   return { f, xs, ys, P, deg };
 };
 
@@ -107,7 +141,8 @@ export function mount(el, { params, scope }, ctx = {}) {
     }, th.bad, 2.5);
     xs.forEach((x, i) => dot(v, x, ys[i], th.fg, 4));
     const o = compute(params, scope, vars);
-    label(v, `узлов ${n}, степень ${o.deg}, макс. ошибка ${fmtNum(Number(o.maxerr.toPrecision(3)))}`, 8, 18, th.fg);
+    const degree = params.m === 'spline' ? 'сплайн' : `степень ${o.deg}`;
+    label(v, `узлов ${n}, ${degree}, макс. ошибка ${fmtNum(Number(o.maxerr.toPrecision(3)))}`, 8, 18, th.fg);
   };
   draw();
   return {
