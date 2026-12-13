@@ -81,7 +81,7 @@ export function lintLesson(L, card, ctx) {
 
   // ───── E2xx: ссылки ─────
   for (const [path, node] of walkNodes(L)) {
-    if (node.g && typeof node.g === 'string' && !ctx.glossary[node.g]) add('E203', path, `нет в глоссарии: ${node.g}`);
+    if (!node.w && typeof node.g === 'string' && !ctx.glossary[node.g]) add('E203', path, `нет в глоссарии: ${node.g}`);
     if (node.x && typeof node.x === 'string') {
       const p = L.pr[node.x];
       if (!p) add('E205', path, `нет задачи ${node.x}`);

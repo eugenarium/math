@@ -107,8 +107,8 @@ export function loadContent(root = process.cwd()) {
   }
   for (const L of Object.values(lessons)) {
     for (const e of L.err ?? []) if (!ref.errors[e]) errors.push(`E204 ${L.id} err — нет в errors.yml: ${e}`);
-    JSON.stringify(L, (k, v) => {
-      if (k === 'g' && typeof v === 'string' && !ref.glossary[v]) errors.push(`E203 ${L.id} — нет в глоссарии: ${v}`);
+    JSON.stringify(L, function (k, v) {
+      if (k === 'g' && !this.w && typeof v === 'string' && !ref.glossary[v]) errors.push(`E203 ${L.id} — нет в глоссарии: ${v}`);
       return v;
     });
   }

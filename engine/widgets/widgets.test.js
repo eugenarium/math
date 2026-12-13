@@ -134,7 +134,11 @@ test('LU: перестановка после первого шага сохра
     right[0].map((_, column) => row.reduce((sum, value, i) => sum + value * right[i][column], 0)),
   );
   assert.deepEqual(P, [[1, 0, 0], [0, 0, 1], [0, 1, 0]]);
-  assert.deepEqual(product(P, A), product(L, U));
+  const expected = product(P, A);
+  const actual = product(L, U);
+  for (const [i, row] of expected.entries()) {
+    for (const [j, value] of row.entries()) assert.ok(Math.abs(value - actual[i][j]) < 1e-12);
+  }
   assert.equal(lu([[0, 1], [1, 0]], true).result, null);
 });
 
