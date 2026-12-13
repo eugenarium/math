@@ -1,4 +1,4 @@
-# Карточки ядра раздела gr (теория графов). Источник: docs/COURSE_MAP.md.
+# Карточки раздела gr (теория графов). Источник: docs/COURSE_MAP.md.
 gr.basic:
   t: 'Графы, степени вершин и лемма о рукопожатиях'
   goal: 'Умею читать граф и вычислять степени вершин.'
@@ -98,3 +98,69 @@ gr.dag:
   min: 15
   w:
   - graph
+gr.euler:
+  t: 'Эйлеровы и гамильтоновы циклы'
+  goal: 'Отличаю эйлеров цикл от гамильтонова.'
+  pre:
+  - gr.conn
+  g:
+  - gr-euler
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.euler.hamilton
+  n: 5
+  w:
+  - graph
+  p: ext
+gr.bip:
+  t: 'Двудольные графы и паросочетания'
+  goal: 'Умею проверять двудольность и строить паросочетание.'
+  pre:
+  - gr.conn
+  g:
+  - gr-bip
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.bip.greedy
+  n: 5
+  w:
+  - graph
+  p: ext
+gr.planar:
+  t: 'Планарность и формула Эйлера'
+  goal: 'Умею вычислять число граней по формуле Эйлера.'
+  pre:
+  - gr.tree
+  g:
+  - gr-planar
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.planar.outside
+  n: 5
+  p: ext
+gr.color:
+  t: 'Раскраски графов'
+  goal: 'Умею проводить жадную раскраску в заданном порядке.'
+  pre:
+  - gr.bip
+  g:
+  - gr-color
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.color.order
+  n: 5
+  w:
+  - graph
+  p: ext

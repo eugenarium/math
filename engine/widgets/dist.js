@@ -29,6 +29,7 @@ export const meta = {
     show: ['str[]', ['pdf'], 'pdf, cdf'],
     area: ['E[]', null, 'закрашенная вероятность между a и b; границы перетаскиваются'],
     q: ['E', null, 'отметить квантиль уровня q'],
+    cmp: ['obj', null, 'второе распределение {d, p} с фиксированными параметрами'],
     marks: ['str[]', null, 'mean, sd, median'],
   },
   out: ['a', 'b', 'P'],
@@ -161,7 +162,14 @@ export function dragAxes(params, scope) {
 export function mount(el, { params, scope }, ctx = {}) {
   const th = theme();
   let vars = initial(params, scope);
-  const win = windowOf(params, scope);
+  const mainWindow = windowOf(params, scope);
+  const compared = params.cmp && makeDist(params.cmp.d ?? 'norm', paramValues(params.cmp, scope, initial(params.cmp, scope)));
+  const otherWindow = compared && windowOf(params.cmp, scope);
+  const win = otherWindow ? {
+    lo: Math.min(mainWindow.lo, otherWindow.lo),
+    hi: Math.max(mainWindow.hi, otherWindow.hi),
+    ymax: Math.max(mainWindow.ymax, otherWindow.ymax),
+  } : mainWindow;
   const show = params.show ?? ['pdf'];
   const cdfOnly = show.includes('cdf') && !show.includes('pdf');
   const pad = (win.hi - win.lo) * 0.04;
@@ -200,13 +208,24 @@ export function mount(el, { params, scope }, ctx = {}) {
         c.fillStyle = th.accent + '99';
         for (let k = dist.lo; k <= dist.hi; k++) {
           const y = dist.pdf(k);
-          c.fillRect(v.X(k - 0.4), v.Y(y), v.X(k + 0.4) - v.X(k - 0.4), v.Y(0) - v.Y(y));
+          const right = compared?.discrete ? k : k + 0.4;
+          c.fillRect(v.X(k - 0.4), v.Y(y), v.X(right) - v.X(k - 0.4), v.Y(0) - v.Y(y));
         }
       } else plotFn(v, (x) => dist.pdf(x), th.accent, 2.8);
     }
-    if (show.includes('cdf')) {
-      if (dist.discrete) plotFn(v, (x) => dist.cdf(x) * scaleCdf, th.bad, 2.2);
-      else plotFn(v, (x) => dist.cdf(x) * scaleCdf, th.bad, 2.2);
+    if (show.includes('cdf')) plotFn(v, (x) => dist.cdf(x) * scaleCdf, compared ? th.accent : th.bad, 2.2);
+    if (compared) {
+      if (!cdfOnly && compared.discrete) {
+        c.fillStyle = th.bad + '99';
+        for (let k = compared.lo; k <= compared.hi; k++) {
+          const left = dist.discrete ? k : k - 0.4;
+          const y = compared.pdf(k);
+          c.fillRect(v.X(left), v.Y(y), v.X(k + 0.4) - v.X(left), v.Y(0) - v.Y(y));
+        }
+      } else if (!cdfOnly) plotFn(v, (x) => compared.pdf(x), th.bad, 2.8);
+      if (show.includes('cdf')) plotFn(v, (x) => compared.cdf(x) * scaleCdf, th.bad, 2.2);
+      label(v, 'P', 10, 36, th.accent);
+      label(v, 'Q', 33, 36, th.bad);
     }
 
     // метки

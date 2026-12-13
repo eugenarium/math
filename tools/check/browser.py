@@ -13,7 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SECTIONS = ('gr', 'nm', 'de')
+SECTIONS = ('gr', 'nm', 'de', 'ml')
 
 
 def button(page, name):
@@ -47,6 +47,15 @@ def exercise_widget(page, step):
         else:
             button(widget, 'e').click()
             expect(status).to_have_text('Степень вершины e: 0.')
+    elif name == 'cgraph':
+        status = widget.locator('[aria-live]')
+        for _ in range(13):
+            button(widget, 'Шаг').click()
+        expect(status).to_contain_text('Градиент')
+        button(widget, 'Сначала').click()
+        expect(status).to_contain_text('Нажми')
+    elif name == 'sample':
+        button(widget, '+10').click()
     elif name == 'slope':
         slider = widget.locator('input[type=range]')
         move_slider(slider, '0.3')

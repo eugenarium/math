@@ -52,6 +52,14 @@ test('W-предупреждения: нет fast, нет уровня 2, сто
   for (const w of ['W505', 'W506', 'W507', 'W502']) assert.ok(c.includes(w), w);
 });
 
+test('W510 различает недостающие разборы и вопросы-предсказания', () => {
+  const L = base();
+  L.ex = L.ex.slice(0, 1);
+  L.int = L.int.filter((screen) => !screen.ask);
+  const warnings = lintLesson(L, data.cards[L.id], ctx).filter((entry) => entry.code === 'W510');
+  assert.deepEqual(warnings.map((entry) => entry.path), ['ex', 'int']);
+});
+
 test('карта курса: E201, E202, E206', () => {
   const idx = [
     { id: 'a.x', pre: ['b.x'], p: 'core' },

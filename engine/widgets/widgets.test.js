@@ -21,6 +21,8 @@ import * as phase from './phase.js';
 import * as iter from './iter.js';
 import * as interp from './interp.js';
 import * as lp from './lp.js';
+import * as pca from './pca.js';
+import * as cgraph from './cgraph.js';
 
 test('truth: де Морган — столбцы равны, импликация — три единицы', () => {
   assert.equal(truth.compute({ f: ['!(p & q)', '!p | !q'] }, {}, {}).eq, 1);
@@ -209,4 +211,72 @@ test('lp: допустимая область и оптимум', () => {
   assert.equal(poly.length, 4);
   const b = lp.best(poly, lp.objective('max 3*x+2*y'));
   assert.deepEqual(b.map((x) => Math.round(x * 1e6) / 1e6), [2, 3]);
+});
+
+test('pca: дисперсия вдоль главного направления инвариантна к переносу', () => {
+  const pts = [[-1, -1], [0, 0], [1, 1]];
+  const shifted = pts.map(([x, y]) => [x + 4, y - 2]);
+  assert.equal(pca.compute({ pts }, {}, { ang: 45 }).varexp, 1);
+  assert.equal(pca.compute({ pts: shifted }, {}, { ang: 45 }).varexp, 1);
+  assert.ok(pca.compute({ pts }, {}, { ang: 135 }).varexp < 1e-12);
+});
+
+test('cgraph: градиенты по общим входам суммируются', () => {
+  const result = cgraph.computationGraph('sin(x*y)+x^2', { x: 1, y: 2 });
+  assert.equal(result.nodes.filter((node) => !node.inputs.length && node.name === 'x').length, 1);
+  assert.ok(Math.abs(result.gradient.x - (2 * Math.cos(2) + 2)) < 1e-12);
+  assert.equal(result.gradient.y, Math.cos(2));
+  assert.equal(cgraph.computationGraph('x*x+x', { x: 3 }).gradient.x, 7);
+  assert.throws(() => cgraph.computationGraph('sqrt(x)', { x: 1 }), /не поддерживается/);
+});
+
+test('scatter: логистическая модель оценивает вероятность и меняет порог отдельно от потерь', () => {
+  const params = { fit: 'logit', pts: [[-2, 0], [-1, 0], [1, 1], [2, 1]] };
+  const middle = scatter.compute(params, {}, { threshold: 0.5 });
+  const strict = scatter.compute(params, {}, { threshold: 0.95 });
+  assert.ok(middle.k > 0);
+  assert.equal(middle.accuracy, 1);
+  assert.ok(middle.loss < Math.log(2));
+  assert.equal(strict.loss, middle.loss);
+});
+
+test('sample: нормированный квадрат расстояния в кубе имеет меньший разброс в высокой размерности', () => {
+  const low = sample.population({ d: 'cube', dim: 2 });
+  const high = sample.population({ d: 'cube', dim: 32 });
+  assert.equal(high.mean, low.mean);
+  assert.equal(4 * high.sd, low.sd);
+  assert.equal(high.draw(() => 0.25), 0.0625);
+});
+
+test('contour: минимум MSE у МНК-прямой и положительная потеря при отклонении', () => {
+  const params = { kind: 'loss', pts: [[0, 1], [1, 3], [2, 5]] };
+  assert.equal(contour.compute(params, {}, { k: 2, b: 1 }).loss, 0);
+  assert.equal(contour.compute(params, {}, { k: 2, b: 0 }).loss, 1);
+});
+
+test('phase: нелинейное поле классифицируется отдельно в каждом равновесии', () => {
+  const params = { F: ['x-x^3', '-y'] };
+  const saddle = phase.compute(params, {}, {});
+  const node = phase.compute({ ...params, at: [1, 0] }, {}, {});
+  assert.equal(saddle.type, 2);
+  assert.deepEqual(node, { tr: -3, det: 2, type: 1 });
+});
+
+test('graph: эйлеров цикл покрывает каждое ребро один раз и сплетает два цикла', () => {
+  const g = parseGraph('a-b b-c c-a a-d d-e e-a');
+  const end = graphSteps(g, 'euler', 'a').at(-1);
+  assert.equal(end.order[0], end.order.at(-1));
+  assert.equal(end.order.length, g.edges.length + 1);
+  const used = end.order.slice(1).map((vertex, i) => [vertex, end.order[i]].sort().join('-')).sort();
+  assert.deepEqual(used, g.edges.map(({ from, to }) => [from, to].sort().join('-')).sort());
+  assert.match(graphSteps(parseGraph('a-b b-c'), 'euler').at(-1).message, /нечётной/);
+});
+
+test('graph: увеличивающий путь заменяет старую пару, жадная раскраска даёт верхнюю границу', () => {
+  const end = graphSteps(parseGraph('a-c a-d b-c'), 'match', null, ['a', 'b']).at(-1);
+  assert.deepEqual(end.edges.sort(), [1, 2]);
+  const g = parseGraph('a-c c-d d-b');
+  const { colors, cost } = graphSteps(g, 'color').at(-1);
+  assert.equal(cost, 3);
+  assert.ok(g.edges.every(({ from, to }) => colors.get(from) !== colors.get(to)));
 });

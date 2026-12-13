@@ -136,8 +136,89 @@ function topological(graph) {
   return steps;
 }
 
-export function graphSteps(graph, algorithm, from) {
+function eulerCycle(graph, from) {
+  if (graph.edges.some((edge) => edge.directed)) throw new Error('В этом режиме нужен неориентированный граф.');
+  const neighbors = adjacency(graph);
+  if ([...neighbors.values()].some((entries) => entries.length % 2 !== 0)) {
+    return [initialStep(), { order: [], edges: [], cost: 0, message: 'Есть вершина нечётной степени: эйлерова цикла нет.' }];
+  }
+  const start = from ?? graph.vertices.find((vertex) => neighbors.get(vertex).length) ?? graph.vertices[0];
+  if (start && !neighbors.has(start)) throw new Error('Начальная вершина отсутствует в графе.');
+  const pending = start ? [start] : [];
+  const reversed = [];
+  const used = new Set();
+  const steps = [initialStep()];
+  while (pending.length) {
+    const vertex = pending.at(-1);
+    const next = neighbors.get(vertex).find(({ edge }) => !used.has(edge.id));
+    if (!next) {
+      reversed.push(pending.pop());
+      continue;
+    }
+    used.add(next.edge.id);
+    pending.push(next.vertex);
+    steps.push({ order: [...pending], edges: [...used], cost: used.size, message: `Обходим ребро ${vertex}–${next.vertex}. Использовано ${used.size} из ${graph.edges.length}.` });
+  }
+  const order = reversed.reverse();
+  const complete = used.size === graph.edges.length;
+  const message = complete ? 'Эйлеров цикл построен.' : 'Есть рёбра вне компоненты старта: общего цикла нет.';
+  steps.push({ order: complete ? order : [], edges: [...used], cost: used.size, message });
+  return steps;
+}
+
+function greedyColoring(graph) {
+  if (graph.edges.some(({ from, to }) => from === to)) throw new Error('Петля делает правильную раскраску невозможной.');
+  if (graph.edges.some((edge) => edge.directed)) throw new Error('Для этого показа нужен неориентированный граф.');
+  const neighbors = adjacency(graph);
+  const colors = new Map();
+  const steps = [initialStep()];
+  for (const vertex of graph.vertices) {
+    const unavailable = new Set(neighbors.get(vertex).map((next) => colors.get(next.vertex)));
+    let color = 1;
+    while (unavailable.has(color)) color++;
+    colors.set(vertex, color);
+    const cost = Math.max(...colors.values());
+    steps.push({ order: [...colors.keys()], edges: [], colors: new Map(colors), cost, message: `Вершина ${vertex} получает цвет ${color}. Использовано цветов: ${cost}.` });
+  }
+  return steps;
+}
+
+function matching(graph, leftVertices) {
+  const left = new Set(leftVertices);
+  if (!left.size || [...left].some((vertex) => !graph.vertices.includes(vertex))) throw new Error('Укажи существующие вершины левой доли.');
+  if (graph.edges.some(({ from, to, directed }) => directed || left.has(from) === left.has(to))) {
+    throw new Error('Каждое неориентированное ребро должно соединять разные доли.');
+  }
+  const neighbors = adjacency(graph);
+  const matched = new Map();
+  const steps = [initialStep()];
+  const augment = (vertex, seen) => {
+    for (const { vertex: other, edge } of neighbors.get(vertex)) {
+      if (seen.has(other)) continue;
+      seen.add(other);
+      const old = matched.get(other);
+      if (!old || augment(old.vertex, seen)) {
+        matched.set(other, { vertex, edge });
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const vertex of [...left].sort()) {
+    const improved = augment(vertex, new Set());
+    const edges = [...matched.values()].map(({ edge }) => edge.id);
+    const order = [...matched.keys(), ...[...matched.values()].map(({ vertex }) => vertex)];
+    const message = improved ? `Расширяем паросочетание из ${vertex}: пар ${matched.size}.` : `Для ${vertex} увеличивающего пути нет.`;
+    steps.push({ order, edges, cost: matched.size, message });
+  }
+  return steps;
+}
+
+export function graphSteps(graph, algorithm, from, left) {
   if (algorithm === 'topo') return topological(graph);
+  if (algorithm === 'euler') return eulerCycle(graph, from);
+  if (algorithm === 'color') return greedyColoring(graph);
+  if (algorithm === 'match') return matching(graph, left);
   const start = from ?? graph.vertices[0];
   if (!graph.vertices.includes(start)) throw new Error('Начальная вершина отсутствует в графе.');
   switch (algorithm) {

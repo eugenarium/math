@@ -20,7 +20,7 @@ export function initial(params) {
 
 export function compute(params, vars) {
   const graph = graphOf(params);
-  const trace = params.algo ? graphSteps(graph, params.algo, params.from) : [];
+  const trace = params.algo ? graphSteps(graph, params.algo, params.from, params.left) : [];
   const step = Math.min(Math.max(0, vars.step ?? 0), Math.max(0, trace.length - 1));
   return { step, done: Number(step === trace.length - 1), errs: 0, cost: trace[step]?.cost ?? 0 };
 }
@@ -32,7 +32,7 @@ export function mount(el, params, ctx) {
   let trace;
   let error;
   try {
-    trace = params.algo ? graphSteps(graph, params.algo, params.from) : [];
+    trace = params.algo ? graphSteps(graph, params.algo, params.from, params.left) : [];
   } catch (e) {
     trace = [];
     error = e.message;
@@ -43,10 +43,19 @@ export function mount(el, params, ctx) {
   description.setAttribute('aria-live', 'polite');
   const view = createView(el, { xr: [0, 1], yr: [0, 1], aspect: 0.65, onResize: () => draw() });
   el.append(description);
-  const positions = () => new Map(graph.vertices.map((vertex, i) => {
-    const angle = -Math.PI / 2 + i * 2 * Math.PI / graph.vertices.length;
-    return [vertex, [view.w * (0.5 + 0.34 * Math.cos(angle)), view.h * (0.5 + 0.33 * Math.sin(angle))]];
-  }));
+  function positions() {
+    if (params.algo === 'match' && params.left?.length) {
+      const left = graph.vertices.filter((vertex) => params.left.includes(vertex));
+      const right = graph.vertices.filter((vertex) => !params.left.includes(vertex));
+      return new Map([left, right].flatMap((side, i) =>
+        side.map((vertex, j) => [vertex, [view.w * (0.22 + 0.56 * i), view.h * (j + 1) / (side.length + 1)]]),
+      ));
+    }
+    return new Map(graph.vertices.map((vertex, i) => {
+      const angle = -Math.PI / 2 + i * 2 * Math.PI / graph.vertices.length;
+      return [vertex, [view.w * (0.5 + 0.34 * Math.cos(angle)), view.h * (0.5 + 0.33 * Math.sin(angle))]];
+    }));
+  }
   function drawEdge(c, coords, edge, color, radius) {
     const [x0, y0] = coords.get(edge.from);
     const [x1, y1] = coords.get(edge.to);
@@ -104,13 +113,15 @@ export function mount(el, params, ctx) {
       const active = vertex === vars.vertex || step?.order.includes(vertex);
       c.beginPath();
       c.arc(x, y, radius, 0, 2 * Math.PI);
-      c.fillStyle = active ? th.accent : th.line;
+      const color = step?.colors?.get(vertex);
+      const palette = ['#942d36', '#1d5e8e', '#306236', '#6e4592', '#904b20'];
+      c.fillStyle = color ? palette[(color - 1) % palette.length] : active ? th.accent : th.line;
       c.fill();
       c.font = '600 14px system-ui, sans-serif';
       c.fillStyle = active ? '#fff' : th.fg;
-      c.fillText(vertex, x, y);
+      c.fillText(color ? `${vertex}·${color}` : vertex, x, y);
     }
-    const order = step?.order.length && ['bfs', 'dfs', 'topo'].includes(params.algo)
+    const order = step?.order.length && ['bfs', 'dfs', 'topo', 'euler'].includes(params.algo)
       ? ` Порядок: ${step.order.join(', ')}.` : '';
     const distances = step?.distances
       ? ' Расстояния: ' + [...step.distances].map(([vertex, distance]) => `${vertex}: ${Number.isFinite(distance) ? distance : '∞'}`).join(', ') + '.' : '';

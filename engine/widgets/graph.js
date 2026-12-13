@@ -9,7 +9,8 @@ export const meta = {
   params: {
     g: ['str', null, 'рёбра a-b:4 или a>b:2 через пробел'],
     vertices: ['str[]', null, 'вершины, в том числе изолированные'],
-    algo: ['enum', null, 'bfs | dfs | dijkstra | prim | kruskal | topo'],
+    algo: ['enum', null, 'bfs | dfs | dijkstra | prim | kruskal | topo | euler | color | match'],
+    left: ['str[]', null, 'левая доля для match'],
     from: ['str', null, 'начальная вершина'],
     walk: ['flag', 1, 'блуждание по графу переходов'],
     P: ['E[][]', [[0.9, 0.1], [0.3, 0.7]], 'матрица переходов, строки дают 1'],

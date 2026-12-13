@@ -7,7 +7,8 @@ import { sliderSpec } from './kit.js';
 export const meta = {
   name: 'sample',
   params: {
-    d: ['enum', 'dice', 'dice | coin | exp | unif | skew — генеральная совокупность'],
+    d: ['enum', 'dice', 'dice | coin | exp | unif | skew | cube — генеральная совокупность'],
+    dim: ['N', 2, 'cube: размерность куба для квадрата расстояния на координату'],
     p: ['N', 0.5, 'coin: вероятность единицы; exp: интенсивность'],
     n: ['range', [1, 100, 5], 'объём выборки: [min, max, начало]'],
     stat: ['enum', 'mean', 'mean | sum | median | max | var | sd'],
@@ -23,6 +24,18 @@ export function population(params) {
   switch (d) {
     case 'coin': return { mean: p, sd: Math.sqrt(p * (1 - p)), draw: (r) => (r() < p ? 1 : 0) };
     case 'exp': return { mean: 1 / p, sd: 1 / p, draw: (r) => -Math.log(1 - r()) / p };
+    case 'cube': {
+      const dim = Math.max(1, Math.round(params.dim ?? 2));
+      return {
+        mean: 1 / 12,
+        sd: Math.sqrt(1 / (180 * dim)),
+        draw: (r) => {
+          let sum = 0;
+          for (let i = 0; i < dim; i++) sum += (r() - 0.5) ** 2;
+          return sum / dim;
+        },
+      };
+    }
     case 'unif': return { mean: 0.5, sd: Math.sqrt(1 / 12), draw: (r) => r() };
     case 'skew': return { mean: 1.2, sd: Math.sqrt(0.56), draw: (r) => { const u = r(); return u < 0.7 ? 0 : u < 0.9 ? 2 : 5; } };
     default: return { mean: 3.5, sd: Math.sqrt(35 / 12), draw: (r) => 1 + Math.floor(r() * 6) };

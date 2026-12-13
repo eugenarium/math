@@ -40,6 +40,8 @@ test('вместимость версий и размер матрицы', () =>
   assert.equal(capacityBytes(2), 26);
   assert.equal(capacityBytes(3), 42);
   assert.equal(capacityBytes(10), 213);
+  assert.equal(capacityBytes(11), 251);
+  assert.equal(capacityBytes(40), 2331);
   assert.equal(encodeQr('a').length, 21);
   assert.equal(encodeQr('https://eugenarium.github.io/math/').length, 29); // версия 3
   assert.throws(() => encodeQr('x'.repeat(capacityBytes(MAX_VERSION) + 1)));
@@ -59,8 +61,8 @@ const LOG = [];
 }
 const mul = (a, b) => (a && b ? EXP[(LOG[a] + LOG[b]) % 255] : 0);
 
-const BLOCKS = { 1: [10, [[1, 16]]], 2: [16, [[1, 28]]], 3: [26, [[1, 44]]], 4: [18, [[2, 32]]], 5: [24, [[2, 43]]], 6: [16, [[4, 27]]], 7: [18, [[4, 31]]], 8: [22, [[2, 38], [2, 39]]], 9: [22, [[3, 36], [2, 37]]], 10: [26, [[4, 43], [1, 44]]] };
-const ALIGN = { 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };
+const BLOCKS = { 1: [10, [[1, 16]]], 2: [16, [[1, 28]]], 3: [26, [[1, 44]]], 4: [18, [[2, 32]]], 5: [24, [[2, 43]]], 6: [16, [[4, 27]]], 7: [18, [[4, 31]]], 8: [22, [[2, 38], [2, 39]]], 9: [22, [[3, 36], [2, 37]]], 10: [26, [[4, 43], [1, 44]]], 11: [30, [[1, 50], [4, 51]]], 20: [26, [[3, 41], [13, 42]]], 27: [28, [[22, 45], [3, 46]]], 32: [28, [[10, 46], [23, 47]]], 40: [28, [[18, 47], [31, 48]]] };
+const ALIGN = { 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50], 11: [6, 30, 54], 20: [6, 34, 62, 90], 27: [6, 34, 62, 90, 118], 32: [6, 34, 60, 86, 112, 138], 40: [6, 30, 58, 86, 114, 142, 170] };
 
 function decode(m) {
   const n = m.length;
@@ -165,6 +167,11 @@ test('круговая проверка: закодировать и разоб�
     'z'.repeat(capacityBytes(8)),
     'w'.repeat(capacityBytes(9)),
     'q'.repeat(capacityBytes(10)),
+    'x'.repeat(capacityBytes(11)),
+    'x'.repeat(capacityBytes(20)),
+    'x'.repeat(capacityBytes(27)),
+    'x'.repeat(capacityBytes(32)),
+    'x'.repeat(capacityBytes(40)),
   ];
   for (const text of samples) {
     const m = encodeQr(text);

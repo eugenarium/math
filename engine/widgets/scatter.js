@@ -1,6 +1,6 @@
 // @ts-check
 // Диаграмма рассеяния: облако точек, регрессионная прямая, корреляция, подбор прямой слайдерами.
-import { createView, drawGrid, theme, plotLine, dot, label } from '../core/plot.js';
+import { createView, drawGrid, theme, plotLine, plotFn, dot, label } from '../core/plot.js';
 import { fmtNum } from '../core/gen.js';
 import { sliderSpec } from './kit.js';
 
@@ -9,14 +9,14 @@ export const meta = {
   params: {
     gen: ['obj', null, 'облако {n, r, seed}: n точек с корреляцией r'],
     pts: ['E[][]', null, 'точки [[x, y], …]'],
-    fit: ['enum', null, 'line — показать МНК-прямую; hand — ученик подбирает прямую слайдерами k и b'],
+    fit: ['enum', null, 'line | hand | logit (две метки классов 0/1)'],
     show: ['str[]', null, 'r, r2, sse, mean, resid'],
     vals: ['E[]', null, 'одномерные данные для one: hist'],
     one: ['enum', null, 'hist — гистограмма значений vals с средним и медианой'],
     x: ['range', null, 'окно по x'],
     y: ['range', null, 'окно по y'],
   },
-  out: ['r', 'k', 'b', 'sse', 'mean', 'med', 'ky', 'by'],
+  out: ['r', 'k', 'b', 'sse', 'mean', 'med', 'ky', 'by', 'threshold', 'accuracy', 'loss'],
 };
 
 /** Генератор псевдослучайных чисел mulberry32. */
@@ -62,17 +62,57 @@ export function stats(pts) {
   return { n, mx, my, k, b: my - k * mx, r: sxy / Math.sqrt(sxx * syy), med };
 }
 
+const sigmoid = (x) => 1 / (1 + Math.exp(-x));
+
+/** Логистическая регрессия для одной координаты с малым штрафом на наклон. */
+export function logisticFit(pts) {
+  const count = pts.length;
+  if (!count || pts.some(([x, y]) => !Number.isFinite(x) || (y !== 0 && y !== 1))) {
+    throw new Error('Для логистической регрессии нужны конечные x и метки классов 0 или 1.');
+  }
+  const mean = pts.reduce((sum, [x]) => sum + x, 0) / count;
+  const scale = Math.sqrt(pts.reduce((sum, [x]) => sum + (x - mean) ** 2, 0) / count) || 1;
+  const normalized = pts.map(([x, y]) => [(x - mean) / scale, y]);
+  let slope = 0, intercept = 0;
+  for (let i = 0; i < 160; i++) {
+    let slopeError = 0, interceptError = 0;
+    for (const [x, y] of normalized) {
+      const error = sigmoid(intercept + slope * x) - y;
+      slopeError += error * x;
+      interceptError += error;
+    }
+    slope -= slopeError / count + 0.01 * slope;
+    intercept -= interceptError / count;
+  }
+  const k = slope / scale;
+  return { k, b: intercept - k * mean };
+}
+
+function logisticStats(pts, { k, b }, threshold) {
+  let matches = 0, sum = 0;
+  for (const [x, y] of pts) {
+    const score = b + k * x;
+    const probability = sigmoid(score);
+    if (Number(probability >= threshold) === y) matches++;
+    sum += Math.max(score, 0) - y * score + Math.log1p(Math.exp(-Math.abs(score)));
+  }
+  return { k, b, threshold, accuracy: matches / pts.length, loss: sum / pts.length };
+}
+
 export function controls(params) {
+  if (params.fit === 'logit') return [sliderSpec('threshold', [0.05, 0.95, 0.5, 0.05])];
   if (params.fit !== 'hand') return [];
   return [sliderSpec('k', [-3, 3, 0, 0.1]), sliderSpec('b', [-5, 10, 0, 0.5])];
 }
 
 export function initial(params) {
+  if (params.fit === 'logit') return { threshold: 0.5 };
   return params.fit === 'hand' ? { k: 0, b: 0 } : {};
 }
 
 export function compute(params, scope, vars) {
   const pts = points(params);
+  if (params.fit === 'logit') return logisticStats(pts, logisticFit(pts), vars.threshold ?? 0.5);
   const s = stats(pts);
   const k = vars.k ?? s.k;
   const b = vars.b ?? s.b;
@@ -124,8 +164,33 @@ function mountHist(el, params, th) {
   return { update: draw, destroy: () => v.destroy() };
 }
 
+function mountLogistic(el, params, th) {
+  const pts = points(params);
+  const fitted = logisticFit(pts);
+  const x = params.x ?? [Math.min(...pts.map((p) => p[0])) - 1, Math.max(...pts.map((p) => p[0])) + 1];
+  let vars = initial(params);
+  const v = createView(el, { xr: x, yr: [-0.12, 1.24], aspect: 0.68, onResize: () => draw() });
+  function draw() {
+    drawGrid(v, th);
+    plotFn(v, (x0) => sigmoid(fitted.b + fitted.k * x0), th.accent, 3);
+    plotLine(v, 0, vars.threshold, 0, th.muted, 1.5, [4, 4]);
+    pts.forEach(([x0, cls]) => dot(v, x0, cls, cls ? th.ok : th.bad, 4));
+    const { accuracy } = logisticStats(pts, fitted, vars.threshold);
+    label(v, `Верно при выбранном пороге: ${fmtNum(Number((accuracy * 100).toFixed(1)))} %`, 8, 18, th.fg);
+  }
+  draw();
+  return {
+    update(next) {
+      vars = { ...vars, ...next };
+      draw();
+    },
+    destroy() { v.destroy(); },
+  };
+}
+
 export function mount(el, { params }, ctx = {}) {
   const th = theme();
+  if (params.fit === 'logit') return mountLogistic(el, params, th);
   if (params.one === 'hist') return mountHist(el, params, th);
   const pts = points(params);
   const s = stats(pts);

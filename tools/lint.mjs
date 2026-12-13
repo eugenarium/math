@@ -141,6 +141,10 @@ export function lintLesson(L, card, ctx) {
     for (const w of STOP) if (new RegExp(`(^|[^а-яё])${w}([^а-яё]|$)`).test(low)) add('W507', '', `стоп-слово «${w}»: ${t.slice(0, 50)}`);
   }
   for (const [i, line] of (L.sum ?? []).entries()) if (!/^(Умею|Отличаю)\s/.test(String(line))) add('W509', `sum[${i}]`, 'строка итога должна начинаться с «Умею» или «Отличаю»');
+  if (L.ex.length < 2) add('W510', 'ex', 'для урока нужны два разобранных примера');
+  if (L.int.filter((screen) => screen.ask && screen.ans).length < 2) {
+    add('W510', 'int', 'для урока нужны два вопроса-предсказания');
+  }
   if (!Object.values(L.pr).some((p) => p.fast)) add('W505', 'pr', 'нет ни одной задачи fast');
   if (!Object.values(L.pr).some((p) => (p.lv ?? 1) >= 2)) add('W506', 'pr', 'нет задачи уровня 2 или выше');
   return res;
