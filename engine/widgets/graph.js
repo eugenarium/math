@@ -2,26 +2,34 @@
 // Граф переходов цепи Маркова и блуждание по нему: стрелки с вероятностями, кнопки «шаг», частоты посещений.
 import { createView, theme, label } from '../core/plot.js';
 import { fmtNum } from '../core/gen.js';
+import * as lessonGraph from './graphLesson.js';
 
 export const meta = {
   name: 'graph',
   params: {
+    g: ['str', null, 'рёбра a-b:4 или a>b:2 через пробел'],
+    vertices: ['str[]', null, 'вершины, в том числе изолированные'],
+    algo: ['enum', null, 'bfs | dfs | dijkstra | prim | kruskal | topo'],
+    from: ['str', null, 'начальная вершина'],
     walk: ['flag', 1, 'блуждание по графу переходов'],
     P: ['E[][]', [[0.9, 0.1], [0.3, 0.7]], 'матрица переходов, строки дают 1'],
     start: ['N', 0, 'номер начального состояния (с нуля)'],
   },
-  out: ['steps', 'f0', 'state', 'runs'],
+  out: ['steps', 'f0', 'state', 'runs', 'step', 'done', 'errs', 'cost'],
 };
 
-export function controls() {
+export function controls(params = {}) {
+  if (params.g !== undefined) return lessonGraph.controls(params);
   return [{ name: 'run', type: 'actions', actions: [{ label: '+1', k: 1 }, { label: '+10', k: 10 }, { label: '+1000', k: 1000 }] }];
 }
 
 export function initial(params) {
+  if (params.g !== undefined) return lessonGraph.initial(params);
   return { steps: 0, f0: 0, state: params.start ?? 0 };
 }
 
 export function compute(params, scope, vars) {
+  if (params.g !== undefined) return lessonGraph.compute(params, vars);
   return { steps: vars.steps ?? 0, runs: vars.steps ?? 0, f0: Number((vars.f0 ?? 0).toFixed(6)), state: vars.state ?? 0 };
 }
 
@@ -36,6 +44,7 @@ export function stepOf(P, s, u) {
 }
 
 export function mount(el, { params }, ctx = {}) {
+  if (params.g !== undefined) return lessonGraph.mount(el, params, ctx);
   const th = theme();
   const P = params.P ?? [[0.9, 0.1], [0.3, 0.7]];
   const n = P.length;

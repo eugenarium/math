@@ -1,0 +1,100 @@
+# Карточки ядра раздела gr (теория графов). Источник: docs/COURSE_MAP.md.
+gr.basic:
+  t: 'Графы, степени вершин и лемма о рукопожатиях'
+  goal: 'Умею читать граф и вычислять степени вершин.'
+  pre:
+  - pre.sets
+  g:
+  - gr-basic
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.basic.once
+  n: 5
+  min: 15
+  w:
+  - graph
+gr.conn:
+  t: 'Пути, циклы, связность, обходы в ширину и глубину'
+  goal: 'Умею обходить граф в ширину и глубину.'
+  pre:
+  - gr.basic
+  g:
+  - gr-conn
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.conn.dfs
+  n: 5
+  w:
+  - graph
+gr.tree:
+  t: 'Деревья и остовы'
+  goal: 'Умею отличать дерево от произвольного графа с тем же числом рёбер.'
+  pre:
+  - gr.conn
+  - lg.proof
+  g:
+  - gr-tree
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.tree.count
+  n: 5
+  w:
+  - graph
+gr.mst:
+  t: 'Минимальный остов: алгоритмы Краскала и Прима'
+  goal: 'Умею строить минимальный остов по Краскалу и Приму.'
+  pre:
+  - gr.tree
+  g:
+  - gr-mst
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.mst.cycle
+  n: 5
+  w:
+  - graph
+gr.sp:
+  t: 'Кратчайшие пути: алгоритм Дейкстры'
+  goal: 'Умею выполнять релаксации и восстанавливать кратчайший путь.'
+  pre:
+  - gr.conn
+  g:
+  - gr-sp
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.sp.negative
+  n: 5
+  w:
+  - graph
+gr.dag:
+  t: 'Орграфы и топологическая сортировка'
+  goal: 'Умею строить топологический порядок алгоритмом Кана.'
+  pre:
+  - gr.conn
+  g:
+  - gr-dag
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - gr.dag.outgoing
+  n: 5
+  min: 15
+  w:
+  - graph

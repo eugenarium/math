@@ -11,6 +11,7 @@ export const meta = {
     B: ['E[][]', null, 'второй сомножитель (для op: mul)'],
     op: ['enum', 'gauss', 'gauss | rref | det | inv | mul | lu | T | gs | char'],
     auto: ['flag', 1, 'показ шагов движком; режим auto: 0 (ученик выбирает операции) пока не реализован'],
+    pivot: ['flag', 0, 'выбор ведущего элемента для LU с перестановками'],
     frac: ['flag', 0, '1 — обыкновенные дроби вместо десятичных'],
   },
   out: ['step', 'done'],
@@ -38,7 +39,7 @@ export function initial() {
 export function stepsOf(params, scope) {
   const M = evalParam(params.M, scope);
   const B = params.B === undefined ? undefined : evalParam(params.B, scope);
-  return run(params.op ?? 'gauss', M, B, !!params.frac).steps;
+  return run(params.op ?? 'gauss', M, B, !!params.frac, !!params.pivot).steps;
 }
 
 export function compute(params, scope, vars) {

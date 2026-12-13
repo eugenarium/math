@@ -1,0 +1,134 @@
+# Карточки ядра раздела nm (численные методы). Источник: docs/COURSE_MAP.md.
+nm.float:
+  t: 'Числа с плавающей точкой и погрешности'
+  goal: 'Умею вычислять абсолютную и относительную погрешности.'
+  pre:
+  - pre.explog
+  g:
+  - nm-float
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.float.subtract
+  n: 5
+nm.cond:
+  t: 'Обусловленность задачи и устойчивость алгоритма'
+  goal: 'Умею оценивать чувствительность скалярной функции к ошибке входа.'
+  pre:
+  - nm.float
+  - c1.der
+  g:
+  - nm-cond
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.cond.mix
+  n: 5
+nm.root:
+  t: 'Бисекция, метод Ньютона и метод секущих'
+  goal: 'Умею делать шаги бисекции и метода Ньютона.'
+  pre:
+  - nm.cond
+  - c1.taylor
+  g:
+  - nm-root
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.root.global
+  n: 5
+  min: 25
+  w:
+  - iter
+nm.interp:
+  t: 'Полиномиальная интерполяция и феномен Рунге'
+  goal: 'Умею вычислять линейный интерполянт между двумя узлами.'
+  pre:
+  - nm.cond
+  g:
+  - nm-interp
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.interp.nodes
+  n: 5
+  w:
+  - interp
+nm.diff:
+  t: 'Численное дифференцирование'
+  goal: 'Умею вычислять прямую и центральную разности.'
+  pre:
+  - nm.float
+  - c1.taylor
+  g:
+  - nm-diff
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.diff.step
+  n: 5
+  min: 15
+  w:
+  - fplot
+nm.quad:
+  t: 'Квадратурные формулы'
+  goal: 'Умею применять трапеции и правило Симпсона на равномерной сетке.'
+  pre:
+  - c1.riem
+  - c1.taylor
+  g:
+  - nm-quad
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.quad.parity
+  n: 5
+  w:
+  - riemann
+nm.lu:
+  t: 'LU-разложение и выбор ведущего элемента'
+  goal: 'Умею выбирать ведущий элемент и вычислять множитель исключения.'
+  pre:
+  - la.inv
+  - nm.cond
+  g:
+  - nm-lu
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.lu.pivot
+  n: 5
+  w:
+  - matrix
+nm.ode:
+  t: 'Методы Эйлера и Рунге–Кутты'
+  goal: 'Умею делать шаг Эйлера и вычислять промежуточные наклоны РК4.'
+  pre:
+  - de.intro
+  - c1.taylor
+  g:
+  - nm-ode
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - nm.ode.same
+  n: 5
+  min: 25
+  w:
+  - slope

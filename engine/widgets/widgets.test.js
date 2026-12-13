@@ -10,6 +10,8 @@ import * as vec2 from './vec2.js';
 import * as sample from './sample.js';
 import * as contour from './contour.js';
 import * as graph from './graph.js';
+import { parseGraph, graphSteps } from './graphAlgorithms.js';
+import { lu } from './matrixAlgo.js';
 import * as ctree from './ctree.js';
 import * as pascal from './pascal.js';
 import * as ztest from './test.js';
@@ -85,6 +87,61 @@ test('graph: шаг цепи по равномерной величине', () =
   assert.equal(graph.stepOf(P, 0, 0.5), 0);
   assert.equal(graph.stepOf(P, 0, 0.95), 1);
   assert.equal(graph.stepOf(P, 1, 0.2), 0);
+});
+
+test('graph: обходы строят разные порядки и сохраняют невзвешенный маршрут BFS', () => {
+  const g = parseGraph('a-b a-c b-d d-e c-e', ['z']);
+  const bfs = graphSteps(g, 'bfs', 'a').at(-1);
+  const dfs = graphSteps(g, 'dfs', 'a').at(-1);
+  assert.deepEqual(bfs.order, ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(dfs.order, ['a', 'b', 'd', 'e', 'c']);
+  assert.ok(bfs.edges.includes(4));
+  assert.ok(!bfs.edges.includes(3));
+});
+
+test('graph: минимальный остов с отрицательным весом и пропуском цикла', () => {
+  const g = parseGraph('a-b:-1 b-c:2 a-c:3 c-d:4 b-d:6');
+  const kruskal = graphSteps(g, 'kruskal');
+  const prim = graphSteps(g, 'prim', 'd');
+  assert.equal(kruskal.at(-1).cost, 5);
+  assert.equal(prim.at(-1).cost, 5);
+  assert.ok(kruskal.some((step) => step.focus === 2 && step.rejected));
+  assert.equal(prim[1].focus, 3);
+});
+
+test('graph: Дейкстра улучшает оценки, соблюдает направление и исключает отрицательные веса', () => {
+  const g = parseGraph('a>b:7 a>c:2 c>b:2 c>d:6 b>d:1 z>a:0');
+  const end = graphSteps(g, 'dijkstra', 'a').at(-1);
+  assert.deepEqual([...end.distances.values()], [0, 4, 2, 5, Infinity]);
+  assert.deepEqual(end.edges, [1, 2, 4]);
+  assert.throws(() => graphSteps(parseGraph('a>b:-1'), 'dijkstra', 'a'), /неотрицательные/);
+});
+
+test('graph: топологический порядок соблюдает дуги и обнаруживает цикл', () => {
+  const g = parseGraph('a>c b>c b>d c>e d>e');
+  const { order } = graphSteps(g, 'topo').at(-1);
+  assert.equal(order.length, g.vertices.length);
+  for (const { from, to } of g.edges) assert.ok(order.indexOf(from) < order.indexOf(to));
+  const cyclic = graphSteps(parseGraph('a>b b>c c>b'), 'topo').at(-1);
+  assert.deepEqual(cyclic.order, ['a']);
+  assert.match(cyclic.message, /цикл/);
+});
+
+test('LU: перестановка после первого шага сохраняет уже записанные множители', () => {
+  const A = [[8, 2, 4], [2, 1, 2], [4, 4, 6]];
+  const { P, L, U } = lu(A, true, true).result;
+  const product = (left, right) => left.map((row) =>
+    right[0].map((_, column) => row.reduce((sum, value, i) => sum + value * right[i][column], 0)),
+  );
+  assert.deepEqual(P, [[1, 0, 0], [0, 0, 1], [0, 1, 0]]);
+  assert.deepEqual(product(P, A), product(L, U));
+  assert.equal(lu([[0, 1], [1, 0]], true).result, null);
+});
+
+test('slope: последний шаг короче, точное решение учитывает выбранную точку', () => {
+  assert.deepEqual(slope.integrate((x) => x, 0, 0, 1, 0.4, 'euler').map(([x]) => x), [0, 0.4, 0.8, 1]);
+  const params = { F: '0', sol: 'y0', x: [0, 1], m: ['exact', 'euler'] };
+  assert.equal(slope.compute(params, {}, { x0: 0.2, y0: 3, hs: 0.4 }).err, 0);
 });
 
 test('ctree: число листьев и вероятность пути', () => {

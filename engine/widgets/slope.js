@@ -32,14 +32,19 @@ export function initial(params) {
 }
 
 const F = (src, scope) => (x, y) => Number(evalExpr(src, { ...scope, x, y }));
+const exactAt = (params, scope, { x0, y0 }, x) => Number(evalExpr(params.sol, { ...scope, x0, y0, x }));
 
 /** Метод Эйлера или РК4 от (x0, y0) до xEnd с шагом h; возвращает ломаную. */
 export function integrate(f, x0, y0, xEnd, h, method) {
   const pts = [[x0, y0]];
-  const n = Math.max(1, Math.round(Math.abs(xEnd - x0) / h));
-  const step = (xEnd - x0) / n;
+  if (!(h > 0) || !Number.isFinite(h)) throw new Error('Шаг должен быть положительным и конечным.');
+  const span = Math.abs(xEnd - x0);
+  const direction = Math.sign(xEnd - x0);
+  const n = Math.ceil(span / h);
   let x = x0, y = y0;
   for (let i = 0; i < n; i++) {
+    const next = i + 1 === n ? xEnd : x0 + direction * h * (i + 1);
+    const step = next - x;
     if (method === 'euler') y += step * f(x, y);
     else {
       const k1 = f(x, y);
@@ -48,7 +53,7 @@ export function integrate(f, x0, y0, xEnd, h, method) {
       const k4 = f(x + step, y + step * k3);
       y += (step * (k1 + 2 * k2 + 2 * k3 + k4)) / 6;
     }
-    x += step;
+    x = next;
     pts.push([x, y]);
   }
   return pts;
@@ -63,7 +68,7 @@ export function compute(params, scope, vars) {
     const m = methods.find((q) => q !== 'exact') ?? 'rk4';
     const pts = integrate(f, vars.x0, vars.y0, xEnd, vars.hs, m);
     const [xl, yl] = pts[pts.length - 1];
-    err = Math.abs(yl - Number(evalExpr(params.sol, { ...scope, x: xl })));
+    err = Math.abs(yl - exactAt(params, scope, vars, xl));
   }
   return { hs: vars.hs, err: Number(err.toFixed(6)), x0: vars.x0, y0: vars.y0 };
 }
@@ -87,7 +92,7 @@ export function mount(el, { params, scope }, ctx = {}) {
         const y = yr[0] + ((yr[1] - yr[0]) * j) / 11;
         const s = f(x, y);
         if (!Number.isFinite(s)) continue;
-        const ang = Math.atan(s * ((yr[1] - yr[0]) / (xr[1] - xr[0])) * (v.w / v.h));
+        const ang = Math.atan(s * ((xr[1] - xr[0]) / (yr[1] - yr[0])) * (v.h / v.w));
         const L = 11;
         c.beginPath();
         c.moveTo(v.X(x) - L * Math.cos(ang), v.Y(y) + L * Math.sin(ang));
@@ -102,7 +107,7 @@ export function mount(el, { params, scope }, ctx = {}) {
       if (m === 'exact' && params.sol) {
         for (let i = 0; i <= 200; i++) {
           const x = xr[0] + ((xr[1] - xr[0]) * i) / 200;
-          const y = Number(evalExpr(params.sol, { ...scope, x }));
+          const y = exactAt(params, scope, vars, x);
           i ? c.lineTo(v.X(x), v.Y(y)) : c.moveTo(v.X(x), v.Y(y));
         }
       } else {
@@ -113,7 +118,12 @@ export function mount(el, { params, scope }, ctx = {}) {
     }
     dot(v, vars.x0, vars.y0, th.fg, 5);
     const o = compute(params, scope, vars);
-    label(v, `шаг ${fmtNum(Number(vars.hs.toFixed(2)))}${params.sol ? `, ошибка в конце ${fmtNum(Number(o.err.toPrecision(3)))}` : ''}`, 8, 18, th.fg);
+    const approximation = { euler: 'Эйлера', rk4: 'РК4' }[methods.find((m) => m !== 'exact') ?? 'rk4'];
+    label(v, `шаг ${fmtNum(Number(vars.hs.toFixed(2)))}${params.sol ? `, ошибка ${approximation}: ${fmtNum(Number(o.err.toPrecision(3)))}` : ''}`, 8, 18, th.fg);
+    if (methods.length > 1) {
+      const names = { exact: 'Точное', euler: 'Эйлер', rk4: 'РК4' };
+      methods.forEach((method, i) => label(v, names[method], 8 + 68 * i, 36, colors[method]));
+    }
   };
   v.canvas.addEventListener('pointerdown', (e) => {
     const [px, py] = v.pos(e);

@@ -365,6 +365,38 @@ reg('op.ls.p1')(lambda s: argmin_grid(lambda b: sum((y-b*x)**2 for x,y in ((1,s[
 reg('op.ls.p2')(lambda s: argmin_grid(lambda b: 14*b*b-2*s['sxy']*b+s['lam']*b*b,0,10)[0])
 reg('op.ls.p3')(lambda s: argmin_grid(lambda b: .5*(b-s['z'])**2+s['lam']*abs(b),-10,10)[0])
 
+# Численные методы: независимые формулы и прямые подстановки.
+reg('nm.float.p1')(lambda s: abs((s['a'] + s['b']) - s['a']))
+reg('nm.float.p2')(lambda s: 100)
+reg('nm.cond.p1')(lambda s: s['n'])
+reg('nm.cond.p2')(lambda s: abs((s['d'] + 10) / s['d']))
+reg('nm.root.p1')(lambda s: s['n'] / 2 / 2)
+reg('nm.root.p2')(lambda s: (s['a'] + (s['a'] - 2)) / 2)
+reg('nm.interp.p1')(lambda s: (s['a'] + (s['a'] + 2 * s['b'])) / 2)
+reg('nm.interp.p2')(lambda s: s['a'] * (3 - 0) * (3 - 2) / ((1 - 0) * (1 - 2)))
+reg('nm.diff.p1')(lambda s: (s['a'] + 1)**2 - s['a']**2)
+reg('nm.diff.p2')(lambda s: ((s['a'] + 1)**3 - (s['a'] - 1)**3) / 2)
+reg('nm.quad.p1')(lambda s: s['b'] * s['b']**2 / 2)
+reg('nm.quad.p2')(lambda s: s['a'] * 2**3 / 3)
+reg('nm.lu.p1')(lambda s: max(map(abs, [1, -s['a'], 2])))
+reg('nm.lu.p2')(lambda s: -(-s['a'] * s['b']) / s['a'])
+reg('nm.ode.p1')(lambda s: s['a'] + s['a'] / 2)
+reg('nm.ode.p2')(lambda s: (s['a'] + (s['a'] + 2)) / 2)
+
+# Теория графов: перебор для малых учебных графов, где есть выбор путей.
+reg('gr.basic.p1')(lambda s: sum([2] * s['m']))
+reg('gr.basic.p2')(lambda s: sum([2] * s['n'] + [0, 0]))
+reg('gr.conn.p1')(lambda s: len(list(zip(range(s['n']), range(1, s['n'])))))
+reg('gr.conn.p2')(lambda s: min(s['d'], (0 - s['d']) % s['n']))
+reg('gr.tree.p1')(lambda s: len(range(1, s['n'])))
+reg('gr.tree.p2')(lambda s: s['n'] + s['k'] - len(range(1, s['n'])))
+reg('gr.mst.p1')(lambda s: min(map(sum, itertools.combinations([s['a'], s['a'] + 1, s['a'] + 4], 2))))
+reg('gr.mst.p2')(lambda s: min(sum(pair) + s['b'] for pair in itertools.combinations(range(s['a'], s['a'] + 3), 2)))
+reg('gr.sp.p1')(lambda s: min(s['a'] + s['b'] + 2, s['a'] + s['b']))
+reg('gr.sp.p2')(lambda s: min(s['a'] + s['b'] + 1, s['a'] + s['b']) + s['c'])
+reg('gr.dag.p1')(lambda s: sum(order == (0, 1, 2) for order in itertools.permutations(range(3))))
+reg('gr.dag.p2')(lambda s: len(set(range(s['n'] + 1)) - {0}))
+
 bad=0; checked=0; per={}
 for r in data:
     key=f"{r['id']}.{r['pid']}"
