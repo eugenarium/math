@@ -242,6 +242,81 @@ function matching(graph, leftVertices) {
   return steps;
 }
 
+/** Эдмондс — Карп: BFS по остаточной сети и разрез по последнему обходу. */
+export function flowSteps(graph, source, sink) {
+  const { vertices, edges } = graph;
+  if (source === sink || !vertices.includes(source) || !vertices.includes(sink)) {
+    throw new Error('Укажи разные вершины сети: источник и сток.');
+  }
+  const adjacent = new Map(vertices.map((vertex) => [vertex, []]));
+  const flows = new Map();
+  for (const { id, from, to, directed, weight, weighted } of edges) {
+    if (!directed || from === to || !weighted || !Number.isSafeInteger(weight) || weight < 0) {
+      throw new Error('Для потока нужны дуги между разными вершинами с целыми неотрицательными ёмкостями.');
+    }
+    const forward = adjacent.get(from);
+    if (forward.some((arc) => arc.vertex === to && arc.sign === 1)) {
+      throw new Error('Объедини ёмкости параллельных дуг.');
+    }
+    forward.push({ id, vertex: to, previous: from, sign: 1, capacity: weight });
+    adjacent.get(to).push({ id, vertex: from, previous: to, sign: -1, capacity: 0 });
+    flows.set(id, 0);
+  }
+  if (!Number.isSafeInteger(edges.reduce((sum, { from, weight }) => sum + (from === source ? weight : 0), 0))) {
+    throw new Error('Суммарная ёмкость на выходе из источника слишком велика.');
+  }
+
+  const residual = ({ id, capacity, sign }) => capacity - sign * flows.get(id);
+  const steps = [{ ...initialStep(), order: [source, sink], flows: new Map(flows) }];
+  let cost = 0;
+  for (;;) {
+    const parents = new Map([[source, null]]);
+    const queue = [source];
+    for (let i = 0; i < queue.length && !parents.has(sink); i++) {
+      for (const arc of adjacent.get(queue[i])) {
+        if (parents.has(arc.vertex) || residual(arc) <= 0) continue;
+        parents.set(arc.vertex, arc);
+        queue.push(arc.vertex);
+      }
+    }
+    if (!parents.has(sink)) {
+      const cut = edges.filter(({ from, to }) => parents.has(from) && !parents.has(to));
+      const cutCapacity = cut.reduce((sum, edge) => sum + edge.weight, 0);
+      const far = vertices.filter((vertex) => !parents.has(vertex));
+      steps.push({
+        order: [...parents.keys()],
+        edges: cut.map(({ id }) => id),
+        flows: new Map(flows),
+        cost,
+        message: `Увеличивающих путей нет. Максимальный поток — ${cost}. Минимальный разрез: {${queue.join(', ')}} и {${far.join(', ')}}, ёмкость ${cutCapacity}.`,
+      });
+      return steps;
+    }
+
+    const path = [];
+    for (let vertex = sink; vertex !== source;) {
+      const arc = parents.get(vertex);
+      path.unshift(arc);
+      vertex = arc.previous;
+    }
+    const amount = Math.min(...path.map(residual));
+    for (const { id, sign } of path) flows.set(id, flows.get(id) + sign * amount);
+    cost += amount;
+    const order = [source, ...path.map(({ vertex }) => vertex)];
+    const reversed = path.filter(({ sign }) => sign === -1);
+    const cancellation = reversed.length
+      ? ` Уменьшаем поток по дугам ${reversed.map(({ previous, vertex }) => `${vertex}→${previous}`).join(', ')}.` : '';
+    steps.push({
+      order,
+      edges: path.map(({ id }) => id),
+      reverse: new Set(reversed.map(({ id }) => id)),
+      flows: new Map(flows),
+      cost,
+      message: `Путь ${order.join(' → ')}. Прибавляем ${amount}, общий поток — ${cost}.${cancellation}`,
+    });
+  }
+}
+
 export function graphSteps(graph, algorithm, from, left) {
   if (algorithm === 'topo') return topological(graph);
   if (algorithm === 'euler') return eulerCycle(graph, from);

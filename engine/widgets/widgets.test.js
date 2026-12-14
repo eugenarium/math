@@ -12,7 +12,7 @@ import * as vec2 from './vec2.js';
 import * as sample from './sample.js';
 import * as contour from './contour.js';
 import * as graph from './graph.js';
-import { parseGraph, graphSteps } from './graphAlgorithms.js';
+import { parseGraph, graphSteps, flowSteps } from './graphAlgorithms.js';
 import { editedEdges, nextChoice, selectEndpoint } from './graphLesson.js';
 import { lu } from './matrixAlgo.js';
 import * as ctree from './ctree.js';
@@ -130,6 +130,32 @@ test('graph: топологический порядок соблюдает ду
   const cyclic = graphSteps(parseGraph('a>b b>c c>b'), 'topo').at(-1);
   assert.deepEqual(cyclic.order, ['a']);
   assert.match(cyclic.message, /цикл/);
+});
+
+test('graph flow reroutes a unit on a reverse residual arc and exposes the minimum cut', () => {
+  const graph = parseGraph('s>a:1 s>b:1 a>c:1 a>d:1 b>c:1 c>t:1 d>t:1');
+  const [start, first, rerouted, cut] = flowSteps(graph, 's', 't');
+  assert.equal(start.flows.get(2), 0);
+  assert.equal(first.flows.get(2), 1);
+  assert.deepEqual(rerouted.order, ['s', 'b', 'c', 'a', 'd', 't']);
+  assert.deepEqual([...rerouted.reverse], [2]);
+  assert.equal(rerouted.flows.get(2), 0);
+  assert.equal(cut.cost, 2);
+  assert.deepEqual(cut.order, ['s']);
+  assert.deepEqual(cut.edges, [0, 1]);
+});
+
+test('graph flow respects capacities, antiparallel arcs and disconnected terminals', () => {
+  const graph = parseGraph('s>a:4 a>s:8 a>t:3 s>t:2 s>b:0 b>t:9');
+  const steps = flowSteps(graph, 's', 't');
+  const final = steps.at(-1);
+  assert.equal(final.cost, 5);
+  assert.deepEqual([...final.flows.values()], [3, 0, 3, 2, 0, 0]);
+  assert.deepEqual(final.order, ['s', 'a']);
+  assert.equal(flowSteps(parseGraph('s>a:1', ['t']), 's', 't').at(-1).cost, 0);
+  assert.throws(() => flowSteps(graph, 's', 's'), /источник и сток/);
+  assert.throws(() => flowSteps(parseGraph('s-t:1'), 's', 't'), /ёмкостями/);
+  assert.throws(() => flowSteps(parseGraph('s>t:1 s>t:2'), 's', 't'), /параллельных/);
 });
 
 test('LU: перестановка после первого шага сохраняет уже записанные множители', () => {

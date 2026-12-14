@@ -1,9 +1,11 @@
 // @ts-check
 import { createView, theme } from '../core/plot.js';
-import { parseGraph, graphSteps } from './graphAlgorithms.js';
+import { parseGraph, graphSteps, flowSteps } from './graphAlgorithms.js';
 
 const graphOf = (params) => parseGraph(params.g, params.vertices);
-const traceOf = (params, graph) => graphSteps(graph, params.algo, params.from, params.left);
+const traceOf = (params, graph) => params.algo === 'flow'
+  ? flowSteps(graph, params.from, params.to)
+  : graphSteps(graph, params.algo, params.from, params.left);
 const chooseOwn = (params) => params.mode === 'do' && ['bfs', 'dfs', 'dijkstra'].includes(params.algo);
 
 export function controls(params) {
@@ -72,6 +74,23 @@ export function selectEndpoint(vars, vertex) {
   return { ...vars, vertex, endpoint: null, flipped };
 }
 
+function flowLayers(graph, source, sink) {
+  const available = new Set(graph.vertices.filter((vertex) => vertex !== source && vertex !== sink));
+  const layers = [[source]];
+  while (available.size) {
+    const previous = new Set(layers.at(-1));
+    const next = new Set(graph.edges.filter(({ from, to }) => previous.has(from) && available.has(to)).map(({ to }) => to));
+    if (!next.size) {
+      layers.push([...available]);
+      break;
+    }
+    const layer = [...next].sort();
+    layers.push(layer);
+    for (const vertex of layer) available.delete(vertex);
+  }
+  return [...layers, [sink]];
+}
+
 export function mount(el, params, ctx) {
   const graph = graphOf(params);
   const editable = params.edit && !params.algo && graph.edges.every((edge) => !edge.directed);
@@ -85,6 +104,7 @@ export function mount(el, params, ctx) {
     trace = [];
     error = e.message;
   }
+  const layers = params.algo === 'flow' && !error ? flowLayers(graph, params.from, params.to) : null;
   let vars = initial(params);
   const description = document.createElement('p');
   description.className = 'muted';
@@ -92,6 +112,12 @@ export function mount(el, params, ctx) {
   const view = createView(el, { xr: [0, 1], yr: [0, 1], aspect: 0.65, onResize: () => draw() });
   el.append(description);
   function positions() {
+    if (layers) {
+      return new Map(layers.flatMap((layer, i) => layer.map((vertex, j) => [
+        vertex,
+        [view.w * (0.12 + 0.76 * i / (layers.length - 1)), view.h * (j + 1) / (layer.length + 1)],
+      ])));
+    }
     if (params.algo === 'match' && params.left?.length) {
       const left = graph.vertices.filter((vertex) => params.left.includes(vertex));
       const right = graph.vertices.filter((vertex) => !params.left.includes(vertex));
@@ -104,7 +130,7 @@ export function mount(el, params, ctx) {
       return [vertex, [view.w * (0.5 + 0.34 * Math.cos(angle)), view.h * (0.5 + 0.33 * Math.sin(angle))]];
     }));
   }
-  function drawEdge(c, coords, edge, color, radius) {
+  function drawEdge(c, coords, edge, color, radius, text, dashed = false) {
     const [x0, y0] = coords.get(edge.from);
     const [x1, y1] = coords.get(edge.to);
     const angle = Math.atan2(y1 - y0, x1 - x0);
@@ -112,11 +138,12 @@ export function mount(el, params, ctx) {
     const dy = Math.sin(angle);
     c.strokeStyle = color;
     c.lineWidth = color === th.accent ? 3 : 1.5;
+    if (dashed) c.setLineDash([5, 3]);
     c.beginPath();
     if (edge.from === edge.to) {
       c.arc(x0, y0 - radius, radius * 0.65, 0, 2 * Math.PI);
     } else {
-      const offset = edge.directed ? 4 : 0;
+      const offset = edge.directed && !dashed ? 4 : 0;
       const ex = x1 - radius * dx - offset * dy;
       const ey = y1 - radius * dy + offset * dx;
       c.moveTo(x0 + radius * dx - offset * dy, y0 + radius * dy + offset * dx);
@@ -129,15 +156,17 @@ export function mount(el, params, ctx) {
       }
     }
     c.stroke();
-    if (edge.weighted) {
-      const x = (x0 + x1) / 2 - 11 * dy;
-      const y = edge.from === edge.to ? y0 - radius * 2 : (y0 + y1) / 2 + 11 * dx;
+    if (dashed) c.setLineDash([]);
+    if (text !== undefined) {
+      const along = layers ? 0.33 : 0.5;
+      const x = x0 + along * (x1 - x0) - 11 * dy;
+      const y = edge.from === edge.to ? y0 - radius * 2 : y0 + along * (y1 - y0) + 11 * dx;
       c.font = '600 13px system-ui, sans-serif';
       c.strokeStyle = background;
       c.lineWidth = 4;
-      c.strokeText(String(edge.weight), x, y);
+      c.strokeText(text, x, y);
       c.fillStyle = th.fg;
-      c.fillText(String(edge.weight), x, y);
+      c.fillText(text, x, y);
     }
   }
 
@@ -156,7 +185,17 @@ export function mount(el, params, ctx) {
       const active = step ? step.edges.includes(edge.id) : touching(edge);
       const rejected = step?.focus === edge.id && step.rejected;
       const removed = params.algo === 'topo' && step?.order.includes(edge.from);
-      drawEdge(c, coords, edge, rejected ? th.bad : active ? th.accent : removed ? th.line : th.muted, radius);
+      const text = step?.flows
+        ? `${step.flows.get(edge.id)}/${edge.weight}`
+        : edge.weighted ? String(edge.weight) : undefined;
+      const reversed = step?.reverse?.has(edge.id);
+      drawEdge(c, coords, edge, rejected ? th.bad : active && !reversed ? th.accent : removed ? th.line : th.muted, radius, text);
+    }
+    if (step?.reverse?.size) {
+      for (const edge of edges) {
+        if (!step.reverse.has(edge.id)) continue;
+        drawEdge(c, coords, { ...edge, from: edge.to, to: edge.from }, th.accent, radius, undefined, true);
+      }
     }
     for (const [vertex, [x, y]] of coords) {
       const active = vertex === vars.vertex || step?.order.includes(vertex);
