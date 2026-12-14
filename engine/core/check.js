@@ -67,7 +67,10 @@ function pointsFor(inst) {
 
 /** @param {any} inst @param {string} input */
 function checkExpr(inst, input) {
-  const src = normalizeExpr(input);
+  // n(n+1) — произведение, если n обозначает числовую переменную, а не функцию.
+  const src = normalizeExpr(input).replace(/[A-Za-z_]\w*(?=\s*\()/g, (name) =>
+    inst.vars.includes(name) ? name + '*' : name,
+  );
   if (!src.trim()) return { ok: false, error: 'Введи выражение' };
   let bad;
   try {
