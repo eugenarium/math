@@ -33,7 +33,7 @@ export function initial(params, scope = {}) {
   return vars;
 }
 
-const arg = (re, im) => (re === 0 && im === 0 ? 0 : Math.atan2(im, re));
+const arg = (re, im) => (re === 0 && im === 0 ? null : Math.atan2(im, re));
 
 export function compute(params, _scope, vars) {
   const out = {};
@@ -114,7 +114,7 @@ export function mount(el, { params, scope }, ctx = {}) {
     const z = ks.includes('z') ? pt('z') : null;
     const w = ks.includes('w') ? pt('w') : null;
 
-    if (z && show.includes('polar')) {
+    if (z && show.includes('polar') && (z[0] !== 0 || z[1] !== 0)) {
       const r = Math.hypot(z[0], z[1]);
       circle(r, th.muted);
       // дуга аргумента
@@ -123,7 +123,8 @@ export function mount(el, { params, scope }, ctx = {}) {
       c.beginPath();
       const rad = Math.min(r, 1) * (v.X(1) - v.X(0)) * 0.6 + 8;
       const a = arg(z[0], z[1]);
-      c.arc(v.X(0), v.Y(0), rad, -a, 0, a > 0);
+      // По экранной оси y положительное направление идёт вниз.
+      if (a !== null) c.arc(v.X(0), v.Y(0), rad, 0, -a, a > 0);
       c.stroke();
     }
     if (z && w && show.includes('sum')) {
@@ -166,10 +167,12 @@ export function mount(el, { params, scope }, ctx = {}) {
     if (ks.length) {
       const o = compute(params, scope, vars);
       const k0 = ks[0];
+      const angle = o[`${k0}.arg`];
+      const angleText = angle === null ? 'arg не определён' : 'arg = ' + fmtNum(Number(angle.toPrecision(3)));
       const sign = o[`${k0}.im`] < 0 ? '−' : '+';
       label(
         v,
-        `${k0} = ${fmtNum(o[`${k0}.re`])} ${sign} ${fmtNum(Math.abs(o[`${k0}.im`]))}i,  |${k0}| = ${fmtNum(Number(o[`${k0}.abs`].toPrecision(4)))},  arg = ${fmtNum(Number(o[`${k0}.arg`].toPrecision(3)))}`,
+        `${k0} = ${fmtNum(o[`${k0}.re`])} ${sign} ${fmtNum(Math.abs(o[`${k0}.im`]))}i,  |${k0}| = ${fmtNum(Number(o[`${k0}.abs`].toPrecision(4)))},  ${angleText}`,
         10,
         18,
         th.fg,

@@ -554,7 +554,7 @@ test('complex: модуль, аргумент, перетаскиваемые и
   const out = cxW.compute(params, {}, v);
   assert.equal(out['z.abs'], 5);
   assert.ok(Math.abs(out['z.arg'] - Math.atan2(4, 3)) < 1e-12);
-  assert.equal(out['w.arg'], 0, 'аргумент нуля принят равным 0');
+  assert.equal(out['w.arg'], null, 'аргумент нуля не определён');
   assert.ok(Math.abs(cxW.compute(params, {}, { ...v, 'w.re': -1, 'w.im': 0 })['w.arg'] - Math.PI) < 1e-12);
   // закреплённая точка в перебор не попадает
   assert.equal(cxW.dragAxes(params).length, 2);
@@ -613,4 +613,35 @@ test('pluralWord и формат w= : слово по числу', () => {
   assert.deepEqual(got, ['шар', 'шара', 'шара', 'шаров', 'шаров', 'шаров', 'шаров', 'шар', 'шара', 'шаров', 'шар', 'шаров']);
   assert.equal(render('$@n$ @{n:w=шар,шара,шаров}', { n: 3 }), '$3$ шара');
   assert.equal(render('@{a+b:w=способ,способа,способов}', { a: 2, b: 2 }), 'способа');
+});
+
+test('Подготовка: точные ответы, округление и запись со скобками', () => {
+  const task = (id, pid, seed) => {
+    const lesson = lessons.find((l) => l.id === 'pre.' + id);
+    return instantiate(lesson.pr[pid], seed, { lesson });
+  };
+  const power = task('explog', 'p2', 13);
+  assert.equal(power.a, 2187);
+  assert.ok(!checkAnswer(power, '2200').ok);
+  const sum = task('sum', 'p3', 44);
+  assert.equal(sum.a, 102);
+  assert.ok(!checkAnswer(sum, '103').ok);
+  const angle = task('trig', 'p5', 7);
+  assert.equal(angle.scope.d, 30);
+  assert.ok(checkAnswer(angle, '0,87').ok);
+  assert.ok(!checkAnswer(angle, '0,86').ok);
+  const odds = task('sum', 'p4', 1);
+  assert.ok(checkAnswer(odds, 'n(n+1)-n').ok);
+  assert.ok(!checkAnswer(odds, 'n(n+1)-1').ok);
+  assert.ok(!checkAnswer(odds, 'sin(n)').ok);
+  const log = task('explog', 'p3', 1);
+  assert.ok(checkAnswer(log, '3u').ok);
+  assert.ok(!checkAnswer(log, 'ln(x^3)').ok);
+  assert.ok(!checkAnswer(log, 'u^3').ok);
+  const order = task('func', 'p5', 1);
+  assert.equal(order.badIndex, 2);
+  assert.match(order.steps[1], /g\(f\(3\)\)/);
+  for (const l of lessons.filter((lesson) => lesson.id.startsWith('pre.'))) {
+    for (const p of Object.values(l.pr)) assert.ok(p.h?.length, l.id + ': нет подсказки');
+  }
 });
