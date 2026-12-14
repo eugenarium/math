@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'preact/hooks';
 import { Rich } from './Rich.jsx';
+import { lessonUrl, ShareBlock } from './Share.jsx';
 import { Notes } from './Notes.jsx';
 import { discardNote } from '../core/notes.js';
 import { Problem } from './Problem.jsx';
@@ -96,9 +97,9 @@ function Screen({ s, lesson, refs }) {
       );
     return <Rich text={s} class="text" />;
   }
-  if (s.g) return <Glossary g={s.g} refs={refs} />;
-  // виджет проверяем раньше примера: у виджета тоже бывает параметр x (окно по оси)
+  // Виджеты тоже могут иметь параметры g (граф) и x (окно по оси).
   if (s.w) return <WidgetScreen s={s} />;
+  if (s.g) return <Glossary g={s.g} refs={refs} />;
   if (s.x) return <Example x={s.x} seed={s.seed} lesson={lesson} />;
   if (s.ask) return <Prediction ask={s.ask} ans={s.ans} />;
   return null;
@@ -121,6 +122,7 @@ export function Lesson({ id, data, state, update, onExit }) {
   // линейный список экранов до практики
   const pre = useMemo(() => [...lesson.int.map((s) => ['int', s]), ...lesson.def.map((s) => ['def', s]), ...lesson.ex.map((s) => ['ex', s])], [id]);
   const [phase, setPhase] = useState('pre'); // pre | pr | err | sum
+  const [sharing, setSharing] = useState(false);
   const [notes, setNotes] = useState(false); // false | 'dock' | 'full'
   const [dockSize, setDockSize] = useState('m');
   const [i, setI] = useState(0);
@@ -220,10 +222,20 @@ export function Lesson({ id, data, state, update, onExit }) {
           <strong>{card.t}</strong>
           <span class="muted">{label}</span>
         </div>
-        <button type="button" class={'note-btn' + (notes ? ' on' : '')} onClick={() => setNotes(notes ? false : 'dock')} aria-label="Поле для заметок">
-          ✎
-        </button>
+        <div class="lesson-actions">
+          <button type="button" class={'note-btn' + (sharing ? ' on' : '')} onClick={() => setSharing(!sharing)} aria-expanded={sharing} aria-label="Поделиться уроком">
+            ↗
+          </button>
+          <button type="button" class={'note-btn' + (notes ? ' on' : '')} onClick={() => setNotes(notes ? false : 'dock')} aria-label="Поле для заметок">
+            ✎
+          </button>
+        </div>
       </header>
+      {sharing && (
+        <div class="lesson-share">
+          <ShareBlock url={lessonUrl(location.href, id)} lessonTitle={card.t} />
+        </div>
+      )}
       {notes === 'full' && <Notes key={'f' + noteId} id={noteId} title={noteTitle} onClose={() => setNotes('dock')} />}
       {notes === 'dock' && <Notes key={'d' + noteId} id={noteId} title={noteTitle} dock size={dockSize} onSize={cycleSize} onFull={() => setNotes('full')} onClose={() => setNotes(false)} />}
       <div class="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)}>

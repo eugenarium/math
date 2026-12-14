@@ -74,6 +74,7 @@ cm.lagr:
   goal: 'Умею находить условный экстремум методом Лагранжа и сравнивать найденные точки'
   pre: [cm.extr, cm.grad, cm.hess]
   g: [lagrange-multipliers]
+  w: [contour]
   k: [num, mc, spot]
   e: [cm.lagr.constraint, cm.lagr.lambda, cm.lagr.compare]
   n: 6
@@ -134,6 +135,7 @@ cm.line:
   goal: 'Умею считать интегралы по длине и работу поля и применять потенциал'
   pre: [cm.grad, cm.dint, cm.part]
   g: [line-integral]
+  w: [contour]
   k: [num, mc, spot]
   e: [cm.line.speed, cm.line.potential, cm.line.dir]
   n: 6

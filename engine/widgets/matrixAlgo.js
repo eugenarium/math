@@ -166,14 +166,33 @@ export function transpose(M, frac = false) {
   return { steps: [`Строки становятся столбцами: $${tmat(A, frac)}^T=${tmat(T, frac)}$.`], result: numMat(T) };
 }
 
-export function lu(M, frac = false) {
+export function lu(M, frac = false, pivot = false) {
   const n = M.length;
   const A = toQmat(M);
   const L = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? ONE : ZERO)));
-  const steps = [`Раскладываем $A=LU$ без перестановок. Множители, на которые вычитаем строки, запишем в $L$.`];
+  const P = L.map((row) => row.slice());
+  const steps = [pivot
+    ? 'Раскладываем $PA=LU$: выбираем ведущий элемент по модулю и храним перестановки в $P$.'
+    : 'Раскладываем $A=LU$ без перестановок. Множители, на которые вычитаем строки, запишем в $L$.'];
   for (let c = 0; c < n; c++) {
+    if (pivot) {
+      let best = c;
+      for (let i = c + 1; i < n; i++) {
+        if (Math.abs(num(A[i][c])) > Math.abs(num(A[best][c]))) best = i;
+      }
+      if (best !== c) {
+        [A[c], A[best]] = [A[best], A[c]];
+        [P[c], P[best]] = [P[best], P[c]];
+        for (let j = 0; j < c; j++) [L[c][j], L[best][j]] = [L[best][j], L[c][j]];
+        steps.push(`Строки ${c + 1} и ${best + 1} меняются местами. Теперь $U=${tmat(A, frac)}$.`);
+      }
+    }
     if (isZero(A[c][c])) {
-      steps.push(`Ведущий элемент в столбце ${c + 1} равен нулю: без перестановки строк $LU$-разложения нет.`);
+      if (pivot) {
+        steps.push(`В столбце ${c + 1} под диагональю и на ней остались нули. Матрица вырожденная.`);
+        continue;
+      }
+      steps.push(`Ведущий элемент в столбце ${c + 1} равен нулю: исключение без перестановки останавливается.`);
       return { steps, result: null };
     }
     for (let i = c + 1; i < n; i++) {
@@ -184,8 +203,13 @@ export function lu(M, frac = false) {
       steps.push(`$${rowOp(i, c, f, frac)}$, значит $l_{${i + 1}${c + 1}}=${tq(f, frac)}$. Сейчас $U=${tmat(A, frac)}$.`);
     }
   }
+  const result = { L: numMat(L), U: numMat(A) };
   steps.push(`Итог: $L=${tmat(L, frac)}$, $U=${tmat(A, frac)}$.`);
-  return { steps, result: { L: numMat(L), U: numMat(A) } };
+  if (pivot) {
+    result.P = numMat(P);
+    steps.push(`Перестановки: $P=${tmat(P, frac)}$. Проверка: $PA=LU$.`);
+  }
+  return { steps, result };
 }
 
 const dotQ = (a, b) => a.reduce((s, x, i) => add(s, mul(x, b[i])), ZERO);
@@ -261,7 +285,7 @@ export function charPoly(M, frac = false) {
 }
 
 /** Шаги по операции. */
-export function run(op, M, B, frac = false) {
+export function run(op, M, B, frac = false, pivot = false) {
   switch (op) {
     case 'gauss':
       return gauss(M, frac, false);
@@ -276,7 +300,7 @@ export function run(op, M, B, frac = false) {
     case 'T':
       return transpose(M, frac);
     case 'lu':
-      return lu(M, frac);
+      return lu(M, frac, pivot);
     case 'gs':
       return gramSchmidt(M, frac);
     case 'char':

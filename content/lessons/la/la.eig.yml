@@ -128,7 +128,7 @@ pr:
       - '$(4-\lambda)(3-\lambda)-2=\lambda^2-7\lambda+10$'
       - '$\lambda_1=2,\ \lambda_2=5$'
     bad:
-      - {i: 1, t: '$A-\lambda I=\begin{pmatrix}4-\lambda & 1-\lambda\\ 2-\lambda & 3-\lambda\end{pmatrix}$', e: la.eig.lambda-all}
+      - {i: 1, t: 'В $A-\lambda I$ вычитаем $\lambda$ из всех четырёх элементов.', e: la.eig.lambda-all}
       - {i: 2, t: '$\det(A-\lambda I)=(4-\lambda)(3-\lambda)+2$'}
 err: [la.eig.zero-vec, la.eig.real-always, la.eig.unique-vec]
 sum:

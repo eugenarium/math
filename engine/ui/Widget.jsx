@@ -70,7 +70,7 @@ export function Widget({ params, scope = {}, onState }) {
         ) : c.type === 'slider' ? (
           <label class="slider" key={c.name}>
             <span>
-              {c.name} = <b>{fmtNum(Number(Number(vars[c.name]).toPrecision(5)))}</b>
+              {c.label ?? c.name} = <b>{fmtNum(Number(Number(vars[c.name]).toPrecision(5)))}</b>
             </span>
             <input
               type="range"

@@ -57,7 +57,7 @@ st.test:
   goal: 'Умею вычислять статистику критерия и верно толковать $p$-значение и вывод «не отвергли $H_0$»'
   pre: [st.ci, st.samp, pr.norm]
   g: [hypothesis-test, p-value]
-  w: [test]
+  w: [test, ci]
   k: [num, mc, spot]
   e: [st.test.p-h0, st.test.accept, st.test.tails]
   n: 6
@@ -170,6 +170,7 @@ st.boot:
   goal: 'Умею считать число бутстреп-выборок и перестановок и описывать алгоритм бутстрепа'
   pre: [st.ci, st.test, st.samp, st.descr, dm.binom]
   g: [bootstrap]
+  w: [sample]
   k: [num, mc, spot]
   e: [st.boot.without, st.boot.size, st.boot.perm]
   n: 6
@@ -210,6 +211,7 @@ st.bayes:
   goal: 'Умею обновлять Beta-распределение данными и находить апостериорное среднее'
   pre: [pr.bayes, st.mle, pr.cond, pr.cdistr, pr.cont]
   g: [bayesian-inference]
+  w: [dist]
   k: [num, mc, spot]
   e: [st.bayes.prior, st.bayes.mean, st.bayes.likelihood-prob]
   n: 6

@@ -36,6 +36,7 @@ sr.pow:
   goal: 'Умею находить радиус и интервал сходимости степенного ряда и проверять концы'
   pre: [sr.alt, sr.tests, sr.num, c1.seq]
   g: [power-series]
+  w: [series]
   k: [num, mc, spot]
   e: [sr.pow.radius, sr.pow.ends, sr.pow.center]
   n: 6
@@ -67,6 +68,7 @@ sr.four:
   goal: 'Умею находить коэффициенты Фурье простых функций и использовать чётность и значение в точке разрыва'
   pre: [sr.num, pre.trig, c1.parts, c1.ftc]
   g: [fourier-series]
+  w: [series]
   k: [num, mc, spot]
   e: [sr.four.parity, sr.four.jump, sr.four.a0]
   n: 6

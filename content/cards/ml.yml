@@ -1,0 +1,180 @@
+# Карточки раздела ml (математика для ML). Источник: docs/COURSE_MAP.md.
+ml.mdiff:
+  t: 'Матричное дифференцирование'
+  goal: 'Умею определять размер якобиана и применять правило цепочки.'
+  pre:
+  - cm.chain
+  - la.mat
+  g:
+  - ml-mdiff
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.mdiff.shape
+  n: 5
+  min: 25
+  p: ext
+ml.loss:
+  t: 'Функции потерь и максимальное правдоподобие'
+  goal: 'Умею переходить от правдоподобия к функции потерь.'
+  pre:
+  - st.mle
+  g:
+  - ml-loss
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.loss.sign
+  n: 5
+  p: ext
+ml.linreg:
+  t: 'Линейная регрессия: нормальные уравнения и спуск'
+  goal: 'Умею вычислять прогноз линейной регрессии и шаг по квадратичной потере.'
+  pre:
+  - op.ls
+  - ml.mdiff
+  - st.reg
+  g:
+  - ml-linreg
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.linreg.offset
+  n: 5
+  w:
+  - scatter
+  - contour
+  p: ext
+ml.bv:
+  t: 'Смещение и разброс, переобучение и регуляризация'
+  goal: 'Умею отличать смещение модели от её разброса между выборками.'
+  pre:
+  - ml.linreg
+  g:
+  - ml-bv
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.bv.train
+  n: 5
+  w:
+  - interp
+  p: ext
+ml.logit:
+  t: 'Логистическая регрессия, softmax и кросс-энтропия'
+  goal: 'Умею переводить логиты в вероятности и вычислять кросс-энтропию.'
+  pre:
+  - ml.loss
+  - ml.mdiff
+  - op.gd
+  g:
+  - ml-logit
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.logit.threshold
+  n: 5
+  min: 25
+  w:
+  - scatter
+  p: ext
+ml.bp:
+  t: 'Вычислительный граф и обратное распространение'
+  goal: 'Умею проводить прямой и обратный проходы по малому вычислительному графу.'
+  pre:
+  - ml.mdiff
+  g:
+  - ml-bp
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.bp.merge
+  n: 5
+  min: 25
+  w:
+  - cgraph
+  p: ext
+ml.pca:
+  t: 'Метод главных компонент'
+  goal: 'Умею выбирать первую главную компоненту и оценивать её долю дисперсии.'
+  pre:
+  - la.svd
+  - pr.cov
+  g:
+  - ml-pca
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.pca.center
+  n: 5
+  min: 25
+  w:
+  - pca
+  p: ext
+ml.info:
+  t: 'Энтропия, дивергенция KL и взаимная информация'
+  goal: 'Умею вычислять энтропию и KL на малой таблице вероятностей.'
+  pre:
+  - pr.exp
+  - pre.explog
+  g:
+  - ml-info
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.info.symmetric
+  n: 5
+  w:
+  - dist
+  p: ext
+ml.nb:
+  t: 'Наивный байесовский классификатор'
+  goal: 'Умею вычислять и нормировать баллы наивного байесовского классификатора.'
+  pre:
+  - pr.bayes
+  - st.bayes
+  g:
+  - ml-nb
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.nb.conditional
+  n: 5
+  p: ext
+ml.dim:
+  t: 'Геометрия высоких размерностей'
+  goal: 'Умею вычислять типичный квадрат расстояния в многомерном кубе.'
+  pre:
+  - la.dot
+  - pr.lln
+  g:
+  - ml-dim
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - ml.dim.distance
+  n: 5
+  min: 15
+  w:
+  - sample
+  p: ext

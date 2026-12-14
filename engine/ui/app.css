@@ -254,6 +254,10 @@ p.counter { display: inline-block; padding: 2px 10px; border-radius: 12px; backg
 
 /* поле для заметок рядом с задачей */
 .note-btn.on { color: var(--accent); background: var(--accent-soft); border-radius: 50%; }
+.lesson-actions { display: flex; margin-left: auto; }
+.lesson-actions .note-btn { margin-left: 0; }
+.lesson-share { padding: 0 16px 12px; }
+
 .lesson { --dock-h: 40vh; }
 .lesson.dock-l { --dock-h: 58vh; }
 .lesson.dock-s { --dock-h: 26vh; }

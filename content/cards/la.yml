@@ -46,6 +46,7 @@ la.map:
   goal: 'Умею строить матрицу линейного отображения по образам базисных векторов и находить образ вектора'
   pre: [la.mat, la.sys, la.vec, pre.func, pre.sum]
   g: [linear-map]
+  w: [lin2]
   k: [num, mc, spot]
   e: [la.map.columns, la.map.shift]
   n: 6

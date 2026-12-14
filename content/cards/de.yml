@@ -1,4 +1,4 @@
-# Карточки ядра раздела de. Источник: docs/COURSE_MAP.md.
+# Карточки раздела de (дифференциальные уравнения). Источник: docs/COURSE_MAP.md.
 de.intro:
   t: 'ОДУ, решение, поле направлений'
   goal: 'Умею читать поле направлений и проверять начальное условие.'
@@ -111,3 +111,91 @@ de.phase:
   n: 5
   w:
   - phase
+de.exact:
+  t: 'Однородные, Бернулли и точные уравнения'
+  goal: 'Умею распознавать уравнения Бернулли, однородные и точные уравнения.'
+  pre:
+  - de.lin1
+  - cm.part
+  g:
+  - de-exact
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - de.exact.split
+  n: 5
+  min: 25
+  p: ext
+de.exist:
+  t: 'Существование и единственность решения'
+  goal: 'Отличаю условие существования от условия единственности.'
+  pre:
+  - de.intro
+  g:
+  - de-exist
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - de.exist.continuous
+  n: 5
+  min: 15
+  w:
+  - slope
+  p: ext
+de.osc:
+  t: 'Колебания, затухание и резонанс'
+  goal: 'Умею отличать затухание свободных колебаний от резонансного роста.'
+  pre:
+  - de.nonh
+  g:
+  - de-osc
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - de.osc.frequency
+  n: 5
+  w:
+  - fplot
+  p: ext
+de.nonlin:
+  t: 'Нелинейные системы и линеаризация'
+  goal: 'Умею находить равновесия и классифицировать их по якобиану.'
+  pre:
+  - de.phase
+  - cm.chain
+  g:
+  - de-nonlin
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - de.nonlin.global
+  n: 5
+  min: 25
+  w:
+  - phase
+  p: ext
+de.lapl:
+  t: 'Преобразование Лапласа'
+  goal: 'Умею преобразовывать производные с учётом начальных условий.'
+  pre:
+  - de.nonh
+  - c1.impr
+  g:
+  - de-lapl
+  k:
+  - num
+  - mc
+  - spot
+  e:
+  - de.lapl.initial
+  n: 5
+  min: 25
+  p: ext
