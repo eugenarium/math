@@ -27,9 +27,10 @@ gr.conn:
   - num
   - mc
   - spot
+  - graph
   e:
   - gr.conn.dfs
-  n: 5
+  n: 6
   w:
   - graph
 gr.tree:
@@ -76,9 +77,10 @@ gr.sp:
   - num
   - mc
   - spot
+  - graph
   e:
   - gr.sp.negative
-  n: 5
+  n: 6
   w:
   - graph
 gr.dag:

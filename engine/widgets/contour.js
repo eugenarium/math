@@ -1,24 +1,37 @@
 // @ts-check
 // Двумерное нормальное распределение: эллипсы равной плотности, слайдеры корреляции и разбросов; равномерная область.
-import { createView, drawGrid, theme, label, dot } from '../core/plot.js';
+import { createView, drawGrid, theme, label, dot, plotLine } from '../core/plot.js';
 import { fmtNum } from '../core/gen.js';
 import { sliderSpec, evalParam } from './kit.js';
 import { stats } from './scatter.js';
+import * as map from './contourMap.js';
+
+const useMap = (params) => params.f !== undefined || params.field !== undefined;
 
 export const meta = {
   name: 'contour',
   params: {
     kind: ['enum', 'normal', 'normal — эллипсы плотности; unif — равномерная область; loss — ошибка линейной регрессии'],
     region: ['enum', 'rect', 'unif: rect | tri — прямоугольник 4×5 или треугольник x+y≤4 с подвижной точкой отсечения c'],
+    f: ['E', null, 'скалярная функция от x и y'],
+    g: ['E', null, 'кривая ограничения g(x,y)=0'],
+    lv: ['N|E[]', 7, 'число линий уровня или их значения'],
+    drag: ['obj', null, 'начальная точка {P: [x0,y0]}'],
+    show: ['str[]', null, 'grad — градиент на карте; cond — условные средние нормального распределения'],
+    path: ['obj', null, 'градиентный спуск {lr, x0, n}'],
+    field: ['E[]', null, 'две компоненты векторного поля'],
+    curve: ['E[]', null, 'две координаты кривой как функции t'],
+    t: ['range', [0, 1], 'интервал параметра кривой'],
     pts: ['E[][]', null, 'loss: исходные точки линейной регрессии'],
     x: ['range', [-3, 5], 'loss: диапазон наклона'],
     y: ['range', [-3, 5], 'loss: диапазон свободного члена'],
     sl: ['sliders', null, 'слайдеры; по умолчанию rho, sx, sy (normal) или c (unif)'],
   },
-  out: ['rho', 'sx', 'sy', 'cov', 'P', 'k', 'b', 'loss'],
+  out: ['rho', 'sx', 'sy', 'cov', 'P', 'k', 'b', 'loss', 'P.x', 'P.y', 'f', 'lr', 'steps', 'conv', 'work', 'ySlope', 'xSlope'],
 };
 
 export function controls(params) {
+  if (useMap(params)) return map.controls(params);
   if (params.sl) return Object.entries(params.sl).map(([n, a]) => sliderSpec(n, a));
   if (params.kind === 'loss') {
     const [xmin, xmax] = params.x ?? [-3, 5];
@@ -33,6 +46,7 @@ export function controls(params) {
 }
 
 export function initial(params) {
+  if (useMap(params)) return map.initial(params);
   return Object.fromEntries(controls(params).map((c) => [c.name, c.start]));
 }
 
@@ -85,16 +99,19 @@ function mountLoss(el, params, scope) {
 }
 
 export function compute(params, scope, vars) {
+  if (useMap(params)) return map.compute(params, scope, vars);
   if (params.kind === 'loss') {
     const pts = evalParam(params.pts, scope);
     return { k: vars.k, b: vars.b, loss: lossAt(pts, vars.k, vars.b) };
   }
   if (params.kind === 'unif') return { rho: 0, sx: 0, sy: 0, cov: 0, P: Number(probLeft(params.region ?? 'rect', vars.c).toFixed(6)) };
   const rho = vars.rho ?? 0, sx = vars.sx ?? 1, sy = vars.sy ?? 1;
-  return { rho, sx, sy, cov: Number((rho * sx * sy).toFixed(6)), P: 0 };
+  const out = { rho, sx, sy, cov: Number((rho * sx * sy).toFixed(6)), P: 0 };
+  return params.show?.includes('cond') ? { ...out, ySlope: rho * sy / sx, xSlope: rho * sx / sy } : out;
 }
 
 export function mount(el, { params, scope }, ctx = {}) {
+  if (useMap(params)) return map.mount(el, params, scope, ctx);
   if (params.kind === 'loss') return mountLoss(el, params, scope);
   const th = theme();
   const unif = params.kind === 'unif';
@@ -149,6 +166,19 @@ export function mount(el, { params, scope }, ctx = {}) {
       c.strokeStyle = k === 1 ? th.accent : th.muted;
       c.lineWidth = 2.5;
       c.stroke();
+    }
+    if (params.show?.includes('cond')) {
+      plotLine(v, 0, 0, o.ySlope, th.ok, 2.5);
+      c.strokeStyle = th.bad;
+      c.lineWidth = 2;
+      c.setLineDash([6, 4]);
+      c.beginPath();
+      c.moveTo(v.X(o.xSlope * v.yr[0]), v.Y(v.yr[0]));
+      c.lineTo(v.X(o.xSlope * v.yr[1]), v.Y(v.yr[1]));
+      c.stroke();
+      c.setLineDash([]);
+      label(v, 'E[Y | X=x]', 8, 36, th.ok);
+      label(v, 'E[X | Y=y]', 100, 36, th.bad);
     }
     label(v, `ρ = ${fmtNum(Number(o.rho.toFixed(2)))}, σx = ${fmtNum(Number(o.sx.toFixed(1)))}, σy = ${fmtNum(Number(o.sy.toFixed(1)))}, cov = ${fmtNum(Number(o.cov.toFixed(2)))}`, 8, 18, th.fg);
   };

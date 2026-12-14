@@ -10,6 +10,8 @@ export const meta = {
     g: ['str', null, 'рёбра a-b:4 или a>b:2 через пробел'],
     vertices: ['str[]', null, 'вершины, в том числе изолированные'],
     algo: ['enum', null, 'bfs | dfs | dijkstra | prim | kruskal | topo | euler | color | match'],
+    edit: ['flag', 0, 'добавлять и удалять рёбра неориентированного графа'],
+    mode: ['enum', 'watch', 'watch — пошаговый показ; do — выбор вершин для BFS, DFS и Дейкстры'],
     left: ['str[]', null, 'левая доля для match'],
     from: ['str', null, 'начальная вершина'],
     walk: ['flag', 1, 'блуждание по графу переходов'],
@@ -27,6 +29,10 @@ export function controls(params = {}) {
 export function initial(params) {
   if (params.g !== undefined) return lessonGraph.initial(params);
   return { steps: 0, f0: 0, state: params.start ?? 0 };
+}
+
+export function dragAxes(params) {
+  return params.g === undefined ? [] : lessonGraph.dragAxes(params);
 }
 
 export function compute(params, scope, vars) {

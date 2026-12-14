@@ -17,8 +17,8 @@ export const meta = {
 const radians = (ang) => ang * Math.PI / 180;
 const flags = (params) => new Set(params.show ?? ['proj', 'var', 'pc']);
 
-function data(params) {
-  if (params.pts) return points(params);
+function data(params, scope) {
+  if (params.pts) return points(params, scope);
   const gen = { n: 60, r: 0.8, sx: 2, sy: 1, ...params.gen };
   return points({ gen }).map(([x, y]) => [(x - 5) * gen.sx / 2, (y - 5) * gen.sy / 2]);
 }
@@ -56,12 +56,12 @@ export function initial() {
 
 export function compute(params, scope, vars) {
   const ang = vars.ang ?? 0;
-  return { ang, varexp: varianceRatio(covarianceCloud(data(params)), radians(ang)) };
+  return { ang, varexp: varianceRatio(covarianceCloud(data(params, scope)), radians(ang)) };
 }
 
-export function mount(el, { params }) {
+export function mount(el, { params, scope }) {
   const th = theme();
-  const cloud = covarianceCloud(data(params));
+  const cloud = covarianceCloud(data(params, scope));
   const show = flags(params);
   const span = Math.max(1, 1.15 * Math.max(...cloud.centered.map(([x, y]) => Math.hypot(x, y))));
   const v = createView(el, { xr: [-span, span], yr: [-span, span], aspect: 1, onResize: () => draw() });

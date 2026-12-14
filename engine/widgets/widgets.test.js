@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as truth from './truth.js';
 import * as chance from './chance.js';
 import * as taylor from './taylor.js';
+import * as ci from './ci.js';
+import * as lin2 from './lin2.js';
 import * as limit from './limit.js';
 import * as scatter from './scatter.js';
 import * as bayes from './bayes.js';
@@ -11,6 +13,7 @@ import * as sample from './sample.js';
 import * as contour from './contour.js';
 import * as graph from './graph.js';
 import { parseGraph, graphSteps } from './graphAlgorithms.js';
+import { editedEdges, nextChoice, selectEndpoint } from './graphLesson.js';
 import { lu } from './matrixAlgo.js';
 import * as ctree from './ctree.js';
 import * as pascal from './pascal.js';
@@ -279,4 +282,118 @@ test('graph: увеличивающий путь заменяет старую �
   const { colors, cost } = graphSteps(g, 'color').at(-1);
   assert.equal(cost, 3);
   assert.ok(g.edges.every(({ from, to }) => colors.get(from) !== colors.get(to)));
+});
+
+test('chance: карты без возвращения и вероятности остальных опытов', () => {
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12);
+  close(chance.exactP({ exp: 'cards', cfg: { draw: 5 }, ev: 'aces == 4' }), 48 / 2598960);
+  close(chance.exactP({ exp: 'cards', cfg: { draw: 2 }, ev: 'pairs == 1' }), 3 / 51);
+  close(chance.exactP({ exp: 'spinner', cfg: { pr: [2, 3, 5] }, ev: 'k == 2' }), 0.3);
+  close(chance.exactP({ exp: 'monty', cfg: { sw: 1 }, ev: 'win' }), 2 / 3);
+  close(chance.exactP({ exp: 'monty', cfg: { sw: 0 }, ev: 'win' }), 1 / 3);
+  close(chance.exactP({ exp: 'bday', cfg: { n: 2 }, ev: 'match' }), 1 / 365);
+});
+
+test('bayes: дерево и квадрат используют те же массовые доли', () => {
+  const params = { view: 'tree', prior: [0.01, 0.5, 0.05, 0.01], sens: 0.9, spec: 0.9 };
+  const initial = bayes.initial(params);
+  const a = bayes.compute(params, {}, initial);
+  const b = bayes.compute({ ...params, view: 'square' }, {}, initial);
+  assert.deepEqual(a, b);
+  assert.equal(a.tp, 0.045);
+  assert.equal(a.fp, 0.095);
+});
+
+test('sample: бутстреп использует эмпирическое распределение и перцентили', () => {
+  const params = { mode: 'boot', data: [1, 3, 8] };
+  const data = sample.population(params);
+  assert.equal(data.mean, 4);
+  assert.equal(data.draw(() => 0.4), 3);
+  assert.equal(data.draw(() => 0.4), 3);
+  assert.equal(sample.initial(params).n, 3);
+  assert.deepEqual(sample.bootstrapInterval([0, 100]), { lo: 2.5, hi: 97.5 });
+  const custom = sample.population({ d: 'custom', vals: [0, 10], pr: [3, 1] });
+  assert.equal(custom.mean, 2.5);
+  assert.equal(custom.draw(() => 0.95), 10);
+  assert.equal(sample.statOf('var0', [0, 2]), 1);
+});
+
+test('scatter: диаграмма размаха выделяет выброс, полином восстанавливает квадратичные данные', () => {
+  const summary = scatter.quartiles([1, 2, 3, 4, 100]);
+  assert.deepEqual(summary, { q1: 2, med: 3, q3: 4, lo: 1, hi: 4, outliers: [100] });
+  const params = { fit: 'poly:2', pts: [[-2, 4], [-1, 1], [0, 0], [1, 1], [2, 4]] };
+  assert.equal(scatter.compute(params, {}, {}).sse, 0);
+});
+
+test('contour: работа потенциального поля меняет знак при обратном обходе', () => {
+  const params = { field: ['2*x', '2*y'], curve: ['t', 't^2'], t: [0, 1] };
+  const vars = contour.initial(params);
+  assert.ok(Math.abs(contour.compute(params, {}, vars).work - 2) < 1e-12);
+  assert.ok(Math.abs(contour.compute(params, {}, { ...vars, direction: 'reverse' }).work + 2) < 1e-12);
+  const slopes = contour.compute({ show: ['cond'] }, {}, { rho: 0.5, sx: 2, sy: 3 });
+  assert.equal(slopes.ySlope, 0.75);
+  assert.equal(slopes.xSlope, 1 / 3);
+});
+
+test('vec2: линейная комбинация учитывает отрицательные коэффициенты', () => {
+  const params = { v: { a: [1, 3], b: [2, 1] }, show: ['comb'] };
+  const o = vec2.compute(params, {}, { ...vec2.initial(params), s: 2, t: -1 });
+  assert.equal(o['comb.x'], 0);
+  assert.equal(o['comb.y'], 5);
+});
+
+test('graph: выбор неверной вершины не меняет очередь и учитывается как ошибка', () => {
+  const params = { g: 'a-b a-c b-d', algo: 'bfs', from: 'a', mode: 'do' };
+  const trace = graphSteps(parseGraph(params.g), params.algo, params.from);
+  let state = graph.initial(params);
+  const mistake = nextChoice(trace, state, 'b');
+  assert.equal(mistake.step, 0);
+  assert.equal(mistake.errs, 1);
+  assert.equal(graph.compute(params, {}, mistake).done, 0);
+  for (const vertex of ['a', 'b', 'c', 'd']) state = nextChoice(trace, state, vertex);
+  assert.deepEqual(graph.compute(params, {}, state), { step: 4, done: 1, errs: 0, cost: 0 });
+});
+
+
+test('graph: пресеты и редактор сохраняют вершины изолированного графа', () => {
+  const g = parseGraph('rand:5:0:23');
+  assert.equal(g.vertices.length, 5);
+  assert.deepEqual(g.edges, []);
+  const first = parseGraph('rand:5:6:23');
+  assert.deepEqual(first, parseGraph('rand:5:6:23'));
+  assert.equal(new Set(first.edges.map(({ from, to }) => from + to)).size, 6);
+  assert.equal(parseGraph('petersen').edges.length, 15);
+  let state = { tool: 'edit', endpoint: null, flipped: [] };
+  for (const vertex of ['a', 'b']) state = selectEndpoint(state, vertex);
+  assert.equal(editedEdges(g, state.flipped).length, 1);
+  for (const vertex of ['b', 'a']) state = selectEndpoint(state, vertex);
+  assert.equal(editedEdges(g, state.flipped).length, 0);
+});
+
+
+test('series: степенная сумма и ряд Фурье вычисляются в выбранной точке', () => {
+  assert.deepEqual(series.compute({ mode: 'pow', an: 1 }, {}, { N: 4, x: 0.5 }), { N: 4, x: 0.5, S: 1.875 });
+  const sine = series.functionalSum({ mode: 'fourier', bn: '2*(1-(-1)^n)/(pi*n)' }, {}, 1);
+  assert.equal(sine(0), 0);
+  assert.ok(Math.abs(sine(Math.PI / 2) - 4 / Math.PI) < 1e-12);
+});
+
+test('ci: ложные отвержения считают без изменения нулевой гипотезы', () => {
+  const values = [0.01, 0.04, 0.05, 0.15];
+  assert.deepEqual(ci.falsePositiveBatch(0.05, values.length, () => values.shift()), [true, true, false, false]);
+  assert.deepEqual(ci.compute({ mode: 'fp', alpha: 0.05 }, {}, { runs: 40, fp: 3 }), { alpha: 0.05, runs: 40, fp: 3, freq: 0.075 });
+});
+
+test('lin2: прогресс преобразования интерполирует матрицу от единичной до заданной', () => {
+  const params = { anim: 1, M: [[2, 1], [0, 1]] };
+  assert.deepEqual(lin2.matrixOf(params, {}, { progress: 0 }), [[1, 0], [0, 1]]);
+  assert.deepEqual(lin2.matrixOf(params, {}, { progress: 0.5 }), [[1.5, 0.5], [0, 1]]);
+  assert.deepEqual(lin2.matrixOf(params, {}, { progress: 1 }), params.M);
+});
+
+test('iter: бисекция завершает точное попадание и распознаёт неверный отрезок', () => {
+  assert.deepEqual(iter.sequence({ m: 'bisect', f: 'x-1', ab: [0, 2] }, {}, 6), Array(7).fill(1));
+  assert.deepEqual(iter.sequence({ m: 'bisect', f: 'x-2', ab: [0, 2] }, {}, 4), Array(5).fill(2));
+  assert.ok(Number.isNaN(iter.sequence({ m: 'bisect', f: 'x^2+1', ab: [-2, 2] }, {}, 2)[0]));
+  assert.equal(iter.compute({ m: 'newton', f: 'x^2-2', x0: 2, ref: 'sqrt(2)' }, {}, { n: 1 }).x, 1.5);
 });

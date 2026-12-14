@@ -1,5 +1,5 @@
 // @ts-check
-// Случайные опыты: монета, кости, урна. Многократные испытания, частота события против точной вероятности.
+// Таблицы исходов и частота события при повторении случайного опыта.
 import { createView, theme, label } from '../core/plot.js';
 import { fmtNum } from '../core/gen.js';
 import { evalExpr } from '../core/mathx.js';
@@ -7,12 +7,49 @@ import { evalExpr } from '../core/mathx.js';
 export const meta = {
   name: 'chance',
   params: {
-    exp: ['enum', 'dice', 'coin | dice | urn'],
-    cfg: ['obj', null, 'coin {p, n} · dice {n} · urn {r, b, draw, repl}'],
-    ev: ['E', null, 'событие: coin heads · dice d1, d2, sum, hi, lo · urn red, blue'],
+    exp: ['enum', 'dice', 'coin | dice | urn | cards | spinner | monty | bday'],
+    cfg: ['obj', null, 'параметры выбранного опыта'],
+    ev: ['E', null, 'логическое выражение над переменными исхода'],
   },
   out: ['runs', 'freq', 'P'],
 };
+
+const cardCache = new Map();
+const chooseThree = [1, 3, 3, 1];
+
+function cardOutcomes(draw) {
+  if (!Number.isInteger(draw) || draw < 0 || draw > 52) throw new Error('В колоде 52 карты.');
+  if (cardCache.has(draw)) return cardCache.get(draw);
+  let states = new Map([['0,0,0,0', { used: 0, aces: 0, hearts: 0, pairs: 0, count: 1 }]]);
+  for (let rank = 0; rank < 13; rank++) {
+    const next = new Map();
+    const remaining = (12 - rank) * 4;
+    for (const { used, aces, hearts, pairs, count } of states.values()) {
+      for (let heart = 0; heart <= 1; heart++) for (let other = 0; other <= 3; other++) {
+        const picked = heart + other;
+        const total = used + picked;
+        if (total > draw || total + remaining < draw) continue;
+        const a = aces + (rank === 0 ? picked : 0);
+        const h = hearts + heart;
+        const p = pairs + picked * (picked - 1) / 2;
+        const key = `${total},${a},${h},${p}`;
+        const ways = count * chooseThree[other];
+        if (next.has(key)) next.get(key).count += ways;
+        else next.set(key, { used: total, aces: a, hearts: h, pairs: p, count: ways });
+      }
+    }
+    states = next;
+  }
+  const total = [...states.values()].reduce((sum, state) => sum + state.count, 0);
+  const out = [...states.values()].map(({ aces, hearts, pairs, count }) => ({ vars: { aces, hearts, pairs }, pr: count / total }));
+  cardCache.set(draw, out);
+  return out;
+}
+
+const booleanOutcomes = (key, p) => [
+  { vars: { [key]: true }, pr: p },
+  { vars: { [key]: false }, pr: 1 - p },
+];
 
 /** Перечисление исходов: [{переменные события, вероятность}]. */
 export function outcomes(params) {
@@ -47,6 +84,21 @@ export function outcomes(params) {
       };
       rec(R, B, draw, 0, 1);
       return [...out].map(([red, pr]) => ({ vars: { red, blue: draw - red }, pr }));
+    }
+    case 'cards': return cardOutcomes(cfg.draw ?? 5);
+    case 'spinner': {
+      const weights = cfg.pr ?? [0.5, 0.3, 0.2];
+      const sum = weights.reduce((total, pr) => total + pr, 0);
+      if (!(sum > 0) || weights.some((pr) => !Number.isFinite(pr) || pr < 0)) throw new Error('Веса секторов должны быть неотрицательными.');
+      return weights.map((pr, i) => ({ vars: { k: i + 1 }, pr: pr / sum }));
+    }
+    case 'monty': return booleanOutcomes('win', cfg.sw === 0 ? 1 / 3 : 2 / 3);
+    case 'bday': {
+      const n = cfg.n ?? 23;
+      if (!Number.isInteger(n) || n < 0) throw new Error('Число дней рождения должно быть целым и неотрицательным.');
+      let distinct = n > 365 ? 0 : 1;
+      for (let i = 0; i < Math.min(n, 365); i++) distinct *= (365 - i) / 365;
+      return booleanOutcomes('match', 1 - distinct);
     }
     default: {
       const n = cfg.n ?? 2;
@@ -87,7 +139,7 @@ function pick(list, rnd) {
   let u = rnd();
   for (const o of list) {
     u -= o.pr;
-    if (u <= 0) return o;
+    if (u < 0) return o;
   }
   return list[list.length - 1];
 }
@@ -99,8 +151,6 @@ export function mount(el, { params }, ctx = {}) {
   let vars = initial();
   const history = [];
   const v = createView(el, { xr: [0, 1], yr: [0, 1], aspect: 0.62, onResize: () => draw() });
-  const keyOf = (o) => Object.values(o.vars).join(',');
-  const tally = new Map();
   const draw = () => {
     const { ctx: c, w, h } = v;
     c.clearRect(0, 0, w, h);
@@ -144,8 +194,6 @@ export function mount(el, { params }, ctx = {}) {
     c.fillText('1', w - 4, top - 2);
     c.fillText('0', w - 4, bottom - 3);
     // последние исходы
-    const last = [...tally].slice(-0);
-    void last;
     c.textAlign = 'left';
     c.fillStyle = th.muted;
     c.fillText(vars.lastText ?? '', 6, h - 6);
@@ -166,7 +214,6 @@ export function mount(el, { params }, ctx = {}) {
         lastO = o;
         runs++;
         if (!params.ev || evalExpr(params.ev, o.vars) === true) hits++;
-        tally.set(keyOf(o), (tally.get(keyOf(o)) ?? 0) + 1);
         if (a.k <= 100 || i % Math.ceil(a.k / 100) === 0) history.push(hits / runs);
       }
       if (history.length > 400) history.splice(0, history.length - 400);

@@ -9,16 +9,18 @@ export const meta = {
   params: {
     M: ['E[][]', null, 'матрица 2×2: числа, выражения или имя матрицы'],
     shape: ['enum', 'grid', 'grid | square | F | circle'],
-    anim: ['flag', null, 'зарезервировано'],
+    anim: ['flag', null, 'слайдер перехода от единичной матрицы к заданной'],
     show: ['str[]', null, 'basis, det, eig'],
     probe: ['E[]', null, 'пробный вектор [x, y]; перетаскивается за конец'],
     sl: ['sliders', null, 'слайдеры {имя: [min, max, начало, шаг]}'],
   },
-  out: ['m11', 'm12', 'm21', 'm22', 'det', 'v.x', 'v.y', 'ang', 'lam'],
+  out: ['m11', 'm12', 'm21', 'm22', 'det', 'v.x', 'v.y', 'ang', 'lam', 'progress'],
 };
 
 export function controls(params) {
-  return Object.entries(params.sl ?? {}).map(([name, a]) => sliderSpec(name, a));
+  const sliders = Object.entries(params.sl ?? {}).map(([name, a]) => sliderSpec(name, a));
+  if (params.anim) sliders.push({ ...sliderSpec('progress', [0, 1, 1, 0.05]), label: 'Доля преобразования' });
+  return sliders;
 }
 
 export function initial(params, scope = {}) {
@@ -36,7 +38,9 @@ export function initial(params, scope = {}) {
 export function matrixOf(params, scope, vars) {
   const M = evalParam(params.M, { ...scope, ...scopeVars(vars) });
   if (!Array.isArray(M) || M.length !== 2 || M[0].length !== 2) throw new Error('lin2: M должна быть матрицей 2×2');
-  return M;
+  if (!params.anim) return M;
+  const progress = vars.progress ?? 1;
+  return M.map((row, i) => row.map((entry, j) => progress * entry + (i === j ? 1 - progress : 0)));
 }
 
 const apply = (M, [x, y]) => [M[0][0] * x + M[0][1] * y, M[1][0] * x + M[1][1] * y];

@@ -1,9 +1,37 @@
 // @ts-check
+import { makeRng } from '../core/rng.js';
+
+const named = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
+const complete = (vertices) => vertices.flatMap((vertex, i) => vertices.slice(i + 1).map((other) => `${vertex}-${other}`));
+const chain = (vertices) => vertices.slice(1).map((vertex, i) => `${vertices[i]}-${vertex}`);
+const closed = (vertices) => [...chain(vertices), `${vertices.at(-1)}-${vertices[0]}`];
+
+export function graphPreset(name) {
+  switch (name) {
+    case 'k5': return { edges: complete(named(5)) };
+    case 'c6': return { edges: closed(named(6)) };
+    case 'p5': return { edges: chain(named(5)) };
+    case 'k33': return { edges: ['a', 'b', 'c'].flatMap((a) => ['d', 'e', 'f'].map((b) => `${a}-${b}`)) };
+    case 'tree7': return { edges: ['a-b', 'a-c', 'b-d', 'b-e', 'c-f', 'c-g'] };
+    case 'petersen': return { edges: [...closed(named(5)), ...closed(['f', 'h', 'j', 'g', 'i']), 'a-f', 'b-g', 'c-h', 'd-i', 'e-j'] };
+    case 'grid3x3': return { edges: ['a-b', 'b-c', 'd-e', 'e-f', 'g-h', 'h-i', 'a-d', 'b-e', 'c-f', 'd-g', 'e-h', 'f-i'] };
+  }
+  const match = /^rand:(\d+):(\d+):(-?\d+)$/.exec(name);
+  if (!match) return null;
+  const [n, m, seed] = match.slice(1).map(Number);
+  if (n < 1 || n > 26 || m > n * (n - 1) / 2) throw new Error('В случайном простом графе от 1 до 26 вершин; проверь число рёбер.');
+  const vertices = named(n);
+  const candidates = complete(vertices);
+  const rng = makeRng(seed);
+  return { vertices, edges: rng.shuffle(candidates).slice(0, m) };
+}
 
 /** Разбирает список рёбер вида a-b:4 или a>b; отдельные вершины можно объявить заранее. */
 export function parseGraph(source, vertices = []) {
-  const names = new Set(vertices);
-  const edges = source.trim().split(/\s+/).filter(Boolean).map((token, id) => {
+  const preset = graphPreset(source.trim());
+  const names = new Set([...(preset?.vertices ?? []), ...vertices]);
+  const tokens = preset?.edges ?? source.trim().split(/\s+/).filter(Boolean);
+  const edges = tokens.map((token, id) => {
     const match = /^([a-z0-9]+)([->])([a-z0-9]+)(?::(-?\d+(?:\.\d+)?))?$/i.exec(token);
     if (!match) throw new Error(`Неверная запись ребра: ${token}`);
     const [, from, separator, to, weight] = match;

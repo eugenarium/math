@@ -10,31 +10,38 @@ import { evalParam, scopeVars, sliderSpec, unionOverSliders } from './kit.js';
 export const meta = {
   name: 'ci',
   params: {
+    mode: ['enum', null, 'fp — серия проверок при верной H₀'],
+    alpha: ['range', 0.05, 'fp: уровень значимости или слайдер'],
     d: ['enum', 'norm', 'распределение генеральной совокупности, как в dist'],
     p: ['obj', null, 'параметры распределения, как в dist (для kind: prop — {p: доля})'],
     n: ['range', [5, 100, 25], 'объём выборки: число или слайдер [min, max, начало]'],
     level: ['range', 0.95, 'уровень доверия: число или слайдер [min, max, начало]'],
     kind: ['enum', 'z', 'z (σ известна) | t | prop (доля, интервал Вальда)'],
   },
-  out: ['runs', 'cover', 'level', 'n', 'fp'],
+  out: ['runs', 'cover', 'level', 'n', 'fp', 'freq', 'alpha'],
 };
 
 const SHOWN = 100; // сколько последних интервалов рисуем
 
 const isSlider = (a) => Array.isArray(a) && a.length >= 2;
+const runs = { name: 'run', type: 'actions', actions: [{ label: '+1', k: 1 }, { label: '+100', k: 100 }, { label: '+1000', k: 1000 }] };
 
 export function controls(params) {
+  if (params.mode === 'fp') {
+    return isSlider(params.alpha) ? [sliderSpec('alpha', params.alpha), runs] : [runs];
+  }
   const c = [];
   if (isSlider(params.n ?? [5, 100, 25])) {
     const [min, max, start = min] = params.n ?? [5, 100, 25];
     c.push({ name: 'n', type: 'slider', min, max, start, step: 1 });
   }
   if (isSlider(params.level)) c.push(sliderSpec('level', params.level.length >= 4 ? params.level : [...params.level.slice(0, 3), 0.01].slice(0, 4)));
-  c.push({ name: 'run', type: 'actions', actions: [{ label: '+1', k: 1 }, { label: '+100', k: 100 }, { label: '+1000', k: 1000 }] });
+  c.push(runs);
   return c;
 }
 
 export function initial(params) {
+  if (params.mode === 'fp') return { runs: 0, fp: 0, alpha: isSlider(params.alpha) ? params.alpha[2] ?? params.alpha[0] : params.alpha ?? 0.05 };
   const vars = { runs: 0, cover: 0 };
   if (isSlider(params.n ?? [5, 100, 25])) {
     const [min, , start = min] = params.n ?? [5, 100, 25];
@@ -99,13 +106,68 @@ export function simulate(params, scope, vars, rng, count) {
   return { intervals, cover, truth: S.truth };
 }
 
+export function falsePositiveBatch(alpha, count, random) {
+  return Array.from({ length: count }, () => random() < alpha);
+}
+
+function mountFalsePositives(el, params, ctx) {
+  const th = theme();
+  let vars = initial(params);
+  const recent = [];
+  const rng = makeRng(2957);
+  const v = createView(el, { xr: [0, 1], yr: [0, 1], aspect: 0.55, onResize: () => draw() });
+  function draw() {
+    const { ctx: c, w, h } = v;
+    c.clearRect(0, 0, w, h);
+    const columns = 20;
+    const cell = Math.min((w - 16) / columns, (h - 52) / 5);
+    recent.forEach((rejected, i) => {
+      c.beginPath();
+      c.fillStyle = rejected ? th.bad : th.muted;
+      c.arc(8 + (i % columns + 0.5) * cell, 43 + (Math.floor(i / columns) + 0.5) * cell, cell * 0.33, 0, 2 * Math.PI);
+      c.fill();
+    });
+    const percentage = (x) => fmtNum(Number((x * 100).toFixed(1))) + ' %';
+    label(v, `Ложные отвержения: ${vars.fp} из ${vars.runs}`, 8, 18, th.fg);
+    label(v, `Частота: ${vars.runs ? percentage(vars.fp / vars.runs) : '—'}; α = ${percentage(vars.alpha)}`, 8, 36, th.fg);
+  }
+  draw();
+  return {
+    update(next) {
+      if (next.alpha !== undefined && next.alpha !== vars.alpha) {
+        vars = { ...vars, ...next, runs: 0, fp: 0 };
+        recent.length = 0;
+        ctx.onChange?.({ runs: 0, fp: 0 });
+      } else {
+        vars = { ...vars, ...next };
+      }
+      draw();
+    },
+    act(control, action) {
+      if (control !== 'run') return;
+      const outcomes = falsePositiveBatch(vars.alpha, action.k, rng.next);
+      recent.push(...outcomes);
+      if (recent.length > SHOWN) recent.splice(0, recent.length - SHOWN);
+      vars = { ...vars, runs: vars.runs + outcomes.length, fp: vars.fp + outcomes.filter(Boolean).length };
+      draw();
+      ctx.onChange?.({ runs: vars.runs, fp: vars.fp });
+    },
+    destroy() { v.destroy(); },
+  };
+}
+
 export function compute(params, scope, vars) {
+  if (params.mode === 'fp') {
+    const { alpha, fp, runs } = { ...initial(params), ...vars };
+    return { alpha, runs, fp, freq: runs ? fp / runs : 0 };
+  }
   const S = setup(params, scope, vars);
   const out = { runs: vars.runs ?? 0, cover: vars.cover ?? 0, n: S.n, level: S.level };
   return out;
 }
 
 export function mount(el, { params, scope }, ctx = {}) {
+  if (params.mode === 'fp') return mountFalsePositives(el, params, ctx);
   const th = theme();
   const rng = makeRng((Date.now() & 0x7fffffff) || 1);
   let vars = initial(params);

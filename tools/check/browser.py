@@ -47,6 +47,12 @@ def exercise_widget(page, step):
         else:
             button(widget, 'e').click()
             expect(status).to_have_text('Степень вершины e: 0.')
+            if step.get('edit'):
+                button(widget, 'Рёбра').click()
+                for vertex in ('a', 'e'):
+                    button(widget, vertex).click()
+                expect(status).to_contain_text('Степень вершины e: 1.')
+                button(widget, 'Степени').click()
     elif name == 'cgraph':
         status = widget.locator('[aria-live]')
         for _ in range(13):
@@ -54,6 +60,11 @@ def exercise_widget(page, step):
         expect(status).to_contain_text('Градиент')
         button(widget, 'Сначала').click()
         expect(status).to_contain_text('Нажми')
+    elif name == 'iter' and 'table' in step.get('show', []):
+        widget.get_by_text('Таблица приближений', exact=True).click()
+        expect(widget.locator('details li').first).to_be_visible()
+    elif name == 'ci' and step.get('mode') == 'fp':
+        button(widget, '+100').click()
     elif name == 'sample':
         button(widget, '+10').click()
     elif name == 'slope':
@@ -80,6 +91,19 @@ def solve(page, data):
                 page.locator('.option').nth(i).click()
     elif data['k'] == 'spot':
         page.locator('.steps.spot .step').nth(data['badIndex'] - 1).click()
+    elif data['k'] == 'graph' and data['w'].get('mode') == 'do':
+        params = data['w']
+        order = page.evaluate('''async (p) => {
+            const {parseGraph, graphSteps} = await import('/engine/widgets/graphAlgorithms.js');
+            return graphSteps(parseGraph(p.g, p.vertices), p.algo, p.from).at(-1).order;
+        }''', params)
+        widget = page.locator('.widget')
+        button(widget, order[1]).click()
+        expect(widget.locator('[aria-live]')).to_contain_text('сейчас не следующая')
+        button(widget, 'Сначала').click()
+        for vertex in order:
+            button(widget, vertex).click()
+        expect(widget.locator('[aria-live]')).to_contain_text('Обход завершён')
     else:
         raise AssertionError(f'Нет браузерного сценария для типа задачи {data["k"]}')
     button(page, 'Проверить').click()
@@ -143,6 +167,30 @@ def check_shared_lesson(context, page, url):
     button(page, 'К списку уроков').click()
 
 
+def check_widget_updates(page):
+    updated = {
+        'cm.lagr', 'cm.line', 'la.map', 'la.vec', 'op.gd', 'op.lagr', 'op.ls',
+        'pr.bayes', 'pr.classic', 'pr.mvn', 'sr.four', 'sr.pow', 'st.bayes', 'st.boot', 'st.descr', 'st.test',
+    }
+    for lesson_id in sorted(updated):
+        section = lesson_id.split('.')[0]
+        cards = yaml.safe_load((ROOT / f'content/cards/{section}.yml').read_text())
+        lesson = yaml.safe_load((ROOT / f'content/lessons/{section}/{lesson_id}.yml').read_text())
+        page.locator('.lesson-row').filter(has_text=cards[lesson_id]['t']).click()
+        for screen in lesson['int']:
+            if isinstance(screen, dict) and 'w' in screen:
+                exercise_widget(page, screen)
+                if screen.get('curve'):
+                    button(page.locator('.widget'), 'Обратно').click()
+                if screen.get('mode') == 'boot':
+                    button(page.locator('.widget'), '+1000').click()
+                if screen.get('exp') == 'cards':
+                    button(page.locator('.widget'), '+10').click()
+            button(page, 'Далее').click()
+        button(page, 'К списку уроков').click()
+        print(f'{lesson_id}: виджеты OK', flush=True)
+
+
 def run(url):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get('MATHBOOK_CHROMIUM'))
@@ -153,6 +201,8 @@ def run(url):
         page.on('pageerror', lambda error: page_errors.append(str(error)))
         page.goto(url, wait_until='domcontentloaded')
         check_shared_lesson(context, page, url)
+        check_widget_updates(page)
+        assert not page_errors, page_errors
         total = 0
         for section in SECTIONS:
             cards = yaml.safe_load((ROOT / f'content/cards/{section}.yml').read_text())

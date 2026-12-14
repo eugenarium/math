@@ -1,12 +1,13 @@
 // @ts-check
 // Формула Байеса на частотах: 1000 фигурок разбиты на четыре группы; слайдеры базовой частоты, чувствительности, специфичности.
-import { createView, theme } from '../core/plot.js';
+import { createView, theme, label } from '../core/plot.js';
 import { fmtNum } from '../core/gen.js';
 import { sliderSpec } from './kit.js';
 
 export const meta = {
   name: 'bayes',
   params: {
+    view: ['enum', 'icons', 'icons | square | tree'],
     sl: ['sliders', null, 'слайдеры {prior, sens, spec: [min, max, начало, шаг]}; имена остальных берутся из prior/sens/spec'],
     prior: ['N', 0.05, 'базовая частота (если нет слайдера)'],
     sens: ['N', 0.9, 'чувствительность P(+|болен)'],
@@ -16,7 +17,10 @@ export const meta = {
 };
 
 export function controls(params) {
-  return Object.entries(params.sl ?? {}).map(([n, a]) => sliderSpec(n, a));
+  const ranges = Object.fromEntries(['prior', 'sens', 'spec']
+    .filter((name) => Array.isArray(params[name]))
+    .map((name) => [name, params[name]]));
+  return Object.entries({ ...ranges, ...params.sl }).map(([n, a]) => sliderSpec(n, a));
 }
 
 export function initial(params) {
@@ -40,10 +44,62 @@ export function mount(el, { params }, ctx = {}) {
   const v = createView(el, { xr: [0, 1], yr: [0, 1], aspect: 0.75, onResize: () => draw() });
   const COLS = 40;
   const N = 1000;
+  const percent = (value) => fmtNum(Number((100 * value).toFixed(1))) + ' %';
+  const legend = (o, y) => {
+    label(v, `P(болен | плюс) = ${percent(o.post)}`, 8, y, th.fg);
+  };
+  function square(o) {
+    const { ctx: c, w, h } = v;
+    const rect = [8, 40, w - 16, h - 92];
+    const [x, y, width, height] = rect;
+    const sick = width * o.prior;
+    const healthy = width - sick;
+    c.fillStyle = th.bad;
+    c.fillRect(x, y, sick, height * o.sens);
+    c.fillStyle = th.muted;
+    c.fillRect(x, y + height * o.sens, sick, height * (1 - o.sens));
+    c.fillStyle = th.accent;
+    c.fillRect(x + sick, y, healthy, height * (1 - o.spec));
+    c.fillStyle = th.line;
+    c.fillRect(x + sick, y + height * (1 - o.spec), healthy, height * o.spec);
+    c.strokeStyle = th.fg;
+    c.lineWidth = 1;
+    c.strokeRect(...rect);
+    legend(o, 18);
+    label(v, `Больные: ${percent(o.prior)}; остальные — здоровые`, 8, h - 29, th.fg);
+    label(v, 'Верхние области: положительный тест', 8, h - 11, th.fg);
+  }
+  function tree(o) {
+    const { ctx: c, w, h } = v;
+    const x = [16, w * 0.45, w * 0.75];
+    const center = h * 0.55;
+    const mid = [h * 0.30, h * 0.75];
+    const end = [h * 0.19, h * 0.39, h * 0.64, h * 0.84];
+    const values = [o.tp, o.prior * (1 - o.sens), o.fp, (1 - o.prior) * o.spec];
+    const colors = [th.bad, th.muted, th.accent, th.line];
+    const branch = (x0, y0, x1, y1, color, weight) => {
+      c.strokeStyle = color;
+      c.lineWidth = 1.4 + 8 * weight;
+      c.beginPath();
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+      c.stroke();
+    };
+    branch(x[0], center, x[1], mid[0], th.muted, o.prior);
+    branch(x[0], center, x[1], mid[1], th.muted, 1 - o.prior);
+    end.forEach((y, i) => branch(x[1], mid[Math.floor(i / 2)], x[2], y, colors[i], values[i]));
+    label(v, 'болен', x[1] - 25, mid[0] - 14, th.fg);
+    label(v, 'здоров', x[1] - 25, mid[1] + 20, th.fg);
+    end.forEach((y, i) => label(v, `${i % 2 ? '−' : '+'} ${percent(values[i])}`, w - 5, y + 3, th.fg, 'right'));
+    legend(o, 18);
+    label(v, 'У листьев указаны доли от всех людей', 8, h - 10, th.fg);
+  }
   const draw = () => {
     const { ctx: c, w, h } = v;
     c.clearRect(0, 0, w, h);
     const o = compute(params, {}, vars);
+    if (params.view === 'square') return square(o);
+    if (params.view === 'tree') return tree(o);
     // группы: больные с плюсом, больные с минусом, здоровые с плюсом, здоровые с минусом
     const sick = Math.round(N * o.prior);
     const tp = Math.round(sick * o.sens);

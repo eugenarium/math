@@ -3,11 +3,24 @@ import { createView, theme } from '../core/plot.js';
 import { parseGraph, graphSteps } from './graphAlgorithms.js';
 
 const graphOf = (params) => parseGraph(params.g, params.vertices);
+const traceOf = (params, graph) => graphSteps(graph, params.algo, params.from, params.left);
+const chooseOwn = (params) => params.mode === 'do' && ['bfs', 'dfs', 'dijkstra'].includes(params.algo);
 
 export function controls(params) {
   if (!params.algo) {
     const { vertices } = graphOf(params);
-    return [{ name: 'vertex', type: 'choice', options: vertices }];
+    if (!params.edit) return [{ name: 'vertex', type: 'choice', options: vertices }];
+    return [
+      { name: 'tool', type: 'choice', options: ['view', 'edit'], labels: ['Степени', 'Рёбра'] },
+      { name: 'select', type: 'actions', actions: vertices.map((vertex) => ({ label: vertex, vertex })) },
+    ];
+  }
+  if (chooseOwn(params)) {
+    const { vertices } = graphOf(params);
+    return [
+      { name: 'chooseVertex', type: 'actions', actions: vertices.map((vertex) => ({ label: vertex, vertex })) },
+      { name: 'stepControl', type: 'actions', actions: [{ label: 'Сначала', k: 0 }] },
+    ];
   }
   return [{ name: 'stepControl', type: 'actions', actions: [
     { label: 'Назад', k: -1 }, { label: 'Шаг', k: 1 }, { label: 'Сначала', k: 0 },
@@ -15,24 +28,59 @@ export function controls(params) {
 }
 
 export function initial(params) {
-  return params.algo ? { step: 0 } : { vertex: params.from ?? graphOf(params).vertices[0] };
+  if (params.algo) return { step: 0, errs: 0, feedback: '' };
+  const vertex = params.from ?? graphOf(params).vertices[0];
+  return params.edit ? { vertex, tool: 'view', endpoint: null, flipped: [] } : { vertex };
 }
 
 export function compute(params, vars) {
   const graph = graphOf(params);
-  const trace = params.algo ? graphSteps(graph, params.algo, params.from, params.left) : [];
+  const trace = params.algo ? traceOf(params, graph) : [];
   const step = Math.min(Math.max(0, vars.step ?? 0), Math.max(0, trace.length - 1));
-  return { step, done: Number(step === trace.length - 1), errs: 0, cost: trace[step]?.cost ?? 0 };
+  return { step, done: Number(step === trace.length - 1), errs: vars.errs ?? 0, cost: trace[step]?.cost ?? 0 };
+}
+
+export function dragAxes(params) {
+  return chooseOwn(params) ? [[{ step: traceOf(params, graphOf(params)).length - 1, errs: 0 }]] : [];
+}
+
+export function nextChoice(trace, vars, vertex) {
+  if (vars.step >= trace.length - 1) return vars;
+  const next = trace[vars.step + 1].order.at(-1);
+  if (next === vertex) return { ...vars, step: vars.step + 1, feedback: '' };
+  return { ...vars, errs: vars.errs + 1, feedback: `Вершина ${vertex} сейчас не следующая. Проверь порядок.` };
+}
+
+const edgeKey = (from, to) => [from, to].sort().join('-');
+
+export function editedEdges(graph, flipped) {
+  const edges = graph.edges.filter(({ from, to }) => !flipped.includes(edgeKey(from, to)));
+  for (const [i, key] of flipped.entries()) {
+    if (graph.edges.some(({ from, to }) => edgeKey(from, to) === key)) continue;
+    const [from, to] = key.split('-');
+    edges.push({ id: graph.edges.length + i, from, to, weight: 1, weighted: false, directed: false });
+  }
+  return edges;
+}
+
+export function selectEndpoint(vars, vertex) {
+  if (vars.tool !== 'edit') return { ...vars, vertex, endpoint: null };
+  if (!vars.endpoint) return { ...vars, vertex, endpoint: vertex };
+  if (vars.endpoint === vertex) return { ...vars, vertex, endpoint: null };
+  const key = edgeKey(vars.endpoint, vertex);
+  const flipped = vars.flipped.includes(key) ? vars.flipped.filter((item) => item !== key) : [...vars.flipped, key];
+  return { ...vars, vertex, endpoint: null, flipped };
 }
 
 export function mount(el, params, ctx) {
   const graph = graphOf(params);
+  const editable = params.edit && !params.algo && graph.edges.every((edge) => !edge.directed);
   const th = theme();
   const background = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#fff';
   let trace;
   let error;
   try {
-    trace = params.algo ? graphSteps(graph, params.algo, params.from, params.left) : [];
+    trace = params.algo ? traceOf(params, graph) : [];
   } catch (e) {
     trace = [];
     error = e.message;
@@ -100,10 +148,11 @@ export function mount(el, params, ctx) {
     const radius = Math.max(10, Math.min(20, w / 13));
     const step = trace[vars.step];
     const touching = ({ from, to }) => from === vars.vertex || to === vars.vertex;
-    const degree = graph.edges.reduce((sum, { from, to }) => sum + Number(from === vars.vertex) + Number(to === vars.vertex), 0);
+    const edges = editable ? editedEdges(graph, vars.flipped) : graph.edges;
+    const degree = edges.reduce((sum, { from, to }) => sum + Number(from === vars.vertex) + Number(to === vars.vertex), 0);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    for (const edge of graph.edges) {
+    for (const edge of edges) {
       const active = step ? step.edges.includes(edge.id) : touching(edge);
       const rejected = step?.focus === edge.id && step.rejected;
       const removed = params.algo === 'topo' && step?.order.includes(edge.from);
@@ -125,8 +174,21 @@ export function mount(el, params, ctx) {
       ? ` Порядок: ${step.order.join(', ')}.` : '';
     const distances = step?.distances
       ? ' Расстояния: ' + [...step.distances].map(([vertex, distance]) => `${vertex}: ${Number.isFinite(distance) ? distance : '∞'}`).join(', ') + '.' : '';
-    const text = error ?? (step ? `${step.message}${order}${distances}` : `Степень вершины ${vars.vertex}: ${degree}.`);
+    const startText = chooseOwn(params) && vars.step === 0 ? 'Выбери начальную вершину.' : step?.message;
+    const complete = chooseOwn(params) && vars.step === trace.length - 1 ? ' Обход завершён.' : '';
+    const feedback = vars.feedback ? ` ${vars.feedback}` : '';
+    const editHelp = vars.tool === 'edit' && editable
+      ? vars.endpoint ? ` Выбери второй конец ребра из ${vars.endpoint}.` : ' Выбери два конца, чтобы добавить или убрать ребро.'
+      : '';
+    const staticText = `Степень вершины ${vars.vertex}: ${degree}.${editHelp}`;
+    const text = error ?? (step ? `${startText}${order}${distances}${complete}${feedback}` : staticText);
     if (description.textContent !== text) description.textContent = text;
+  }
+
+  function select(vertex) {
+    vars = editable ? selectEndpoint(vars, vertex) : { ...vars, vertex };
+    draw();
+    ctx.onChange?.(vars);
   }
 
   const selectVertex = (e) => {
@@ -134,21 +196,25 @@ export function mount(el, params, ctx) {
     const [x, y] = view.pos(e);
     const vertex = [...positions()].find(([, [cx, cy]]) => Math.hypot(x - cx, y - cy) <= 23)?.[0];
     if (vertex === undefined) return;
-    vars = { vertex };
-    draw();
-    ctx.onChange?.(vars);
+    select(vertex);
   };
   view.canvas.addEventListener('pointerdown', selectVertex);
   draw();
   return {
     update(next) {
+      const toolChanged = next.tool && next.tool !== vars.tool;
       vars = { ...vars, ...next };
+      if (toolChanged) vars.endpoint = null;
       draw();
     },
     act(control, action) {
-      if (control !== 'stepControl' || !trace.length) return;
-      const step = action.k === 0 ? 0 : Math.min(Math.max(0, vars.step + action.k), trace.length - 1);
-      vars = { step };
+      if (control === 'select' && !params.algo) return select(action.vertex);
+      if (!trace.length) return;
+      if (control === 'chooseVertex' && chooseOwn(params)) {
+        vars = nextChoice(trace, vars, action.vertex);
+      } else if (control === 'stepControl') {
+        vars = action.k === 0 ? initial(params) : { ...vars, step: Math.min(Math.max(0, vars.step + action.k), trace.length - 1) };
+      }
       draw();
       ctx.onChange?.(vars);
     },
