@@ -13,7 +13,8 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SECTIONS = ('gr', 'nm', 'de', 'ml')
+SECTIONS = ('gr', 'nm', 'de', 'ml', 'op')
+OPTIMIZATION_LESSONS = {'op.newton', 'op.kkt', 'op.dual', 'op.sgd', 'op.simplex'}
 
 
 def button(page, name):
@@ -207,6 +208,8 @@ def run(url):
         for section in SECTIONS:
             cards = yaml.safe_load((ROOT / f'content/cards/{section}.yml').read_text())
             for lesson_id, card in cards.items():
+                if section == 'op' and lesson_id not in OPTIMIZATION_LESSONS:
+                    continue
                 path = ROOT / f'content/lessons/{section}/{lesson_id}.yml'
                 check_lesson(page, path, card['t'])
                 assert not page_errors, (lesson_id, page_errors)
