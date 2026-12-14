@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'preact/hooks';
 import { Rich } from './Rich.jsx';
+import { CopyLessonPrompt } from './CopyLessonPrompt.jsx';
 import { lessonUrl, ShareBlock } from './Share.jsx';
 import { Notes } from './Notes.jsx';
 import { discardNote } from '../core/notes.js';
@@ -243,6 +244,7 @@ export function Lesson({ id, data, state, update, onExit }) {
       </div>
 
       <main class="screen">
+        <CopyLessonPrompt card={card} lesson={lesson} refs={refs} />
         {phase === 'pre' && (
           <>
             <Screen key={i} s={pre[i][1]} lesson={lesson} refs={refs} />
