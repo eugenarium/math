@@ -38,7 +38,19 @@ def exercise_widget(page, step):
     expect(widget.locator('canvas')).to_be_visible()
     if name == 'graph':
         status = widget.locator('[aria-live]')
-        if 'algo' in step:
+        if step.get('algo') == 'flow':
+            button(widget, 'Шаг').click()
+            expect(status).to_contain_text('общий поток — 1')
+            button(widget, 'Шаг').click()
+            expect(status).to_contain_text('Уменьшаем поток по дугам a→c')
+            button(widget, 'Шаг').click()
+            expect(status).to_contain_text('Максимальный поток — 2')
+            expect(status).to_contain_text('Минимальный разрез')
+            button(widget, 'Назад').click()
+            expect(status).to_contain_text('общий поток — 2')
+            button(widget, 'Сначала').click()
+            expect(status).to_contain_text('чтобы начать')
+        elif 'algo' in step:
             for _ in range(10):
                 button(widget, 'Шаг').click()
             expect(status).not_to_have_text(re.compile('Нажми|отсутствует'))
