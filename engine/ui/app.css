@@ -257,6 +257,10 @@ p.counter { display: inline-block; padding: 2px 10px; border-radius: 12px; backg
 .lesson-actions { display: flex; margin-left: auto; }
 .lesson-actions .note-btn { margin-left: 0; }
 .lesson-share { padding: 0 16px 12px; }
+.lesson-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.lesson-prompt .btn { min-height: 44px; padding: 0 12px; }
+.lesson-prompt [role='status'] { font-size: 0.875rem; }
+.lesson-prompt textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; resize: vertical; }
 
 .lesson { --dock-h: 40vh; }
 .lesson.dock-l { --dock-h: 58vh; }

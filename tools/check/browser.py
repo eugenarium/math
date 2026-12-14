@@ -168,6 +168,34 @@ def check_shared_lesson(context, page, url):
     button(page, 'К списку уроков').click()
 
 
+def check_lesson_prompt(context, page, url):
+    page.goto(url + '#lesson/gr.basic')
+    button(page, 'Скопировать промпт').click()
+    expect(page.locator('.lesson-prompt').get_by_role('status')).to_have_text('Промпт скопирован.')
+    prompt = page.evaluate('navigator.clipboard.readText()')
+    assert 'Графы, степени вершин и лемма о рукопожатиях' in prompt
+    assert 'Каждое ребро имеет два конца.' in prompt
+    assert 'Типичные ошибки' in prompt
+    assert '@{' not in prompt
+
+    button(page, 'Далее').click()
+    button(page, 'Скопировать промпт').click()
+    expect(page.locator('.lesson-prompt').get_by_role('status')).to_have_text('Промпт скопирован.')
+    assert page.evaluate('navigator.clipboard.readText()') == prompt
+    button(page, 'К списку уроков').click()
+
+    fallback_page = context.new_page()
+    fallback_page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined});")
+    fallback_page.goto(url + '#lesson/op.newton')
+    button(fallback_page, 'Скопировать промпт').click()
+    field = fallback_page.get_by_role('textbox', name='Промпт для копирования')
+    expect(field).to_be_visible()
+    fallback = field.input_value()
+    assert 'Метод Ньютона и квазиньютоновские методы' in fallback
+    assert 'Графы, степени вершин' not in fallback
+    fallback_page.close()
+
+
 def check_widget_updates(page):
     updated = {
         'cm.lagr', 'cm.line', 'la.map', 'la.vec', 'op.gd', 'op.lagr', 'op.ls',
@@ -202,6 +230,7 @@ def run(url):
         page.on('pageerror', lambda error: page_errors.append(str(error)))
         page.goto(url, wait_until='domcontentloaded')
         check_shared_lesson(context, page, url)
+        check_lesson_prompt(context, page, url)
         check_widget_updates(page)
         assert not page_errors, page_errors
         total = 0
