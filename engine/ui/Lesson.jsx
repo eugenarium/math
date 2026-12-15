@@ -235,6 +235,7 @@ export function Lesson({ id, data, state, update, onExit }) {
       {sharing && (
         <div class="lesson-share">
           <ShareBlock url={lessonUrl(location.href, id)} lessonTitle={card.t} />
+          <CopyLessonPrompt card={card} lesson={lesson} refs={refs} />
         </div>
       )}
       {notes === 'full' && <Notes key={'f' + noteId} id={noteId} title={noteTitle} onClose={() => setNotes('dock')} />}
@@ -244,7 +245,6 @@ export function Lesson({ id, data, state, update, onExit }) {
       </div>
 
       <main class="screen">
-        <CopyLessonPrompt card={card} lesson={lesson} refs={refs} />
         {phase === 'pre' && (
           <>
             <Screen key={i} s={pre[i][1]} lesson={lesson} refs={refs} />
