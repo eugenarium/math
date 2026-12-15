@@ -1,0 +1,47 @@
+.theory-demo {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 14px 0;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.theory-demo h4, .theory-demo p { margin: 0; }
+.theory-demo h4 { color: var(--accent); }
+.theory-demo input, .theory-demo select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.theory-demo select {
+  padding: 7px 8px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.theory-slider, .theory-choice { display: grid; gap: 2px; min-width: 0; }
+.theory-demo-result { display: block; line-height: 1.5; overflow-wrap: anywhere; }
+.theory-demo svg { width: 100%; margin-inline: auto; }
+.theory-demo-plane { max-width: 192px; }
+.theory-demo-venn { max-width: 250px; }
+.theory-demo svg path, .theory-demo svg circle { vector-effect: non-scaling-stroke; }
+.theory-demo svg text {
+  fill: var(--fg);
+  font-size: 15px;
+  font-weight: 650;
+  text-anchor: middle;
+}
+.theory-demo-grid { fill: none; stroke: var(--line); stroke-width: 1px; }
+.theory-demo-axis { fill: none; stroke: var(--fg); stroke-width: 1px; }
+.theory-demo-muted { fill: none; stroke: var(--fg); stroke-width: 1.5px; stroke-dasharray: 4 3; }
+.theory-demo-accent { fill: none; stroke: var(--accent); stroke-width: 3px; }
+.theory-demo-dot { fill: var(--accent); }
+.theory-demo-dot-b { fill: var(--fg); }
+.theory-demo-set-a, .theory-demo-set-b { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2px; fill-opacity: .6; }
+.theory-demo-set-b { stroke: var(--fg); }
