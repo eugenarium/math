@@ -1,5 +1,6 @@
 """Проверка уроков через интерфейс курса в Chromium при ширине экрана телефона."""
 
+import json
 import os
 import re
 import socket
@@ -244,6 +245,35 @@ def check_lesson_theory(page, url):
     button(page, 'К списку уроков').click()
 
 
+def check_section_cheatsheets(page):
+    sheets = json.loads((ROOT / 'content/cheatsheets/sections.json').read_text())
+    card_sections = {path.stem for path in (ROOT / 'content/cards').glob('*.yml') if path.stem != 'samples'}
+    assert set(sheets) == card_sections
+    expect(page.locator('.section > .section-cheatsheet')).to_have_count(len(card_sections))
+    before = page.evaluate('JSON.stringify(Object.entries(localStorage))')
+    for section, blocks in sheets.items():
+        sheet = page.locator(f'.section-cheatsheet[data-section="{section}"]')
+        expect(page.locator(f'.lessons + .section-cheatsheet[data-section="{section}"]')).to_have_count(1)
+        toggle = sheet.locator('summary')
+        expect(toggle).to_be_visible()
+        assert sheet.evaluate('(element) => element.open') is False
+        toggle.press('Enter')
+        body = sheet.locator('.section-cheatsheet-body')
+        expect(body).to_be_visible()
+        expect(body.get_by_role('heading', level=3)).to_have_count(len(blocks))
+        for title, _ in blocks:
+            expect(body.get_by_role('heading', name=title, exact=True)).to_be_visible()
+        expect(body.locator('.katex-error')).to_have_count(0)
+        assert not body.evaluate(
+            '(element) => element.scrollWidth > element.clientWidth',
+        ), section
+        toggle.press('Enter')
+        expect(body).to_be_hidden()
+        expect(toggle).to_be_focused()
+        print(f'{section}: шпаргалка OK', flush=True)
+    assert page.evaluate('JSON.stringify(Object.entries(localStorage))') == before
+
+
 def check_widget_updates(page):
     updated = {
         'cm.lagr', 'cm.line', 'la.map', 'la.vec', 'op.gd', 'op.lagr', 'op.ls',
@@ -277,6 +307,7 @@ def run(url):
         page_errors = []
         page.on('pageerror', lambda error: page_errors.append(str(error)))
         page.goto(url, wait_until='domcontentloaded')
+        check_section_cheatsheets(page)
         check_shared_lesson(context, page, url)
         check_lesson_prompt(context, page, url)
         check_lesson_theory(page, url)
