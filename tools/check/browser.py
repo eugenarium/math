@@ -182,6 +182,8 @@ def check_shared_lesson(context, page, url):
 
 def check_lesson_prompt(context, page, url):
     page.goto(url + '#lesson/gr.basic')
+    expect(button(page, 'Скопировать промпт')).to_have_count(0)
+    button(page, 'Поделиться уроком').click()
     button(page, 'Скопировать промпт').click()
     expect(page.locator('.lesson-prompt').get_by_role('status')).to_have_text('Промпт скопирован.')
     prompt = page.evaluate('navigator.clipboard.readText()')
@@ -199,6 +201,7 @@ def check_lesson_prompt(context, page, url):
     fallback_page = context.new_page()
     fallback_page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined});")
     fallback_page.goto(url + '#lesson/op.newton')
+    button(fallback_page, 'Поделиться уроком').click()
     button(fallback_page, 'Скопировать промпт').click()
     field = fallback_page.get_by_role('textbox', name='Промпт для копирования')
     expect(field).to_be_visible()
