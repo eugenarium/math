@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'preact/hooks';
+import { LessonTheory } from './LessonTheory.jsx';
 import { Rich } from './Rich.jsx';
 import { CopyLessonPrompt } from './CopyLessonPrompt.jsx';
 import { lessonUrl, ShareBlock } from './Share.jsx';
@@ -224,8 +225,11 @@ export function Lesson({ id, data, state, update, onExit }) {
           <span class="muted">{label}</span>
         </div>
         <div class="lesson-actions">
+          {phase !== 'exam' && <LessonTheory id={id} title={card.t} />}
           <button type="button" class={'note-btn' + (sharing ? ' on' : '')} onClick={() => setSharing(!sharing)} aria-expanded={sharing} aria-label="Поделиться уроком">
-            ↗
+            <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 19 19 5M6 5h13v13" />
+            </svg>
           </button>
           <button type="button" class={'note-btn' + (notes ? ' on' : '')} onClick={() => setNotes(notes ? false : 'dock')} aria-label="Поле для заметок">
             ✎
