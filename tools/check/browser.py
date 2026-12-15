@@ -1,5 +1,6 @@
 """Проверка уроков через интерфейс курса в Chromium при ширине экрана телефона."""
 
+import json
 import os
 import re
 import socket
@@ -211,8 +212,43 @@ def check_lesson_prompt(context, page, url):
     fallback_page.close()
 
 
+def check_theory_demo(page, reader, lesson_id):
+    suffix = lesson_id.split('.', 1)[1]
+    demo = reader.locator(f'[data-theory-demo="{suffix}"]')
+    expect(demo).to_have_count(1)
+    demo.scroll_into_view_if_needed()
+    expected = {
+        'sets': 'Всего разных: 6 + 5 − 3 = 8',
+        'func': '3 → 9 → 13',
+        'graph': '(1,5; 0)',
+        'explog': 'Степень: aˣ = 8',
+        'trig': 'cos θ ≈ 0,707',
+        'ineq': '−4 > −10',
+        'sum': '3 + 5 + 7 = 15',
+        'cx': '(−1,225; 0,707)',
+    }
+    output = demo.locator('output')
+    before = output.inner_text()
+    state = page.evaluate("localStorage.getItem('mx')")
+    if suffix == 'ineq':
+        demo.locator('select').select_option(value='-2')
+    else:
+        slider = demo.get_by_role('slider').first
+        expect(slider).to_be_visible()
+        slider.press('ArrowRight')
+    expect(output).to_contain_text(expected[suffix])
+    assert output.inner_text() != before, lesson_id
+    assert demo.evaluate('(el) => el.scrollWidth <= el.clientWidth'), lesson_id
+    assert page.evaluate("localStorage.getItem('mx')") == state, lesson_id
+
+
 def check_lesson_theory(page, url):
     cards = yaml.safe_load((ROOT / 'content/cards/pre.yml').read_text())
+    theory = json.loads((ROOT / 'content/theory/pre.json').read_text())
+    has_demos = any('demo' in section for lesson in theory.values() for section in lesson['sections'])
+    viewport = page.viewport_size
+    if has_demos:
+        page.set_viewport_size({'width': 320, 'height': 690})
     for lesson_id, card in cards.items():
         page.locator('.lesson-row').filter(has_text=card['t']).click()
         expect(button(page, 'Скопировать промпт')).to_have_count(0)
@@ -221,6 +257,8 @@ def check_lesson_theory(page, url):
         expect(reader).to_be_visible()
         expect(reader.locator('.katex-error')).to_have_count(0)
         assert reader.locator('.katex').count(), lesson_id
+        if has_demos:
+            check_theory_demo(page, reader, lesson_id)
         reader.get_by_text('Содержание', exact=True).click()
         button(reader, 'Проверь себя').click()
         answer = reader.locator('.theory-question details p')
@@ -238,10 +276,42 @@ def check_lesson_theory(page, url):
         expect(page.get_by_role('progressbar')).to_have_attribute('aria-valuenow', progress)
         button(page, 'К списку уроков').click()
 
+    if has_demos:
+        page.set_viewport_size(viewport)
     page.goto(url + '#lesson/gr.basic')
     expect(page.locator('.topbar')).to_be_visible()
     expect(button(page, 'Теория')).to_have_count(0)
+    expect(page.locator('[data-theory-demo]')).to_have_count(0)
     button(page, 'К списку уроков').click()
+
+
+def check_section_cheatsheets(page):
+    sheets = json.loads((ROOT / 'content/cheatsheets/sections.json').read_text())
+    card_sections = {path.stem for path in (ROOT / 'content/cards').glob('*.yml') if path.stem != 'samples'}
+    assert set(sheets) == card_sections
+    expect(page.locator('.section > .section-cheatsheet')).to_have_count(len(card_sections))
+    before = page.evaluate('JSON.stringify(Object.entries(localStorage))')
+    for section, blocks in sheets.items():
+        sheet = page.locator(f'.section-cheatsheet[data-section="{section}"]')
+        expect(page.locator(f'.lessons + .section-cheatsheet[data-section="{section}"]')).to_have_count(1)
+        toggle = sheet.locator('summary')
+        expect(toggle).to_be_visible()
+        assert sheet.evaluate('(element) => element.open') is False
+        toggle.press('Enter')
+        body = sheet.locator('.section-cheatsheet-body')
+        expect(body).to_be_visible()
+        expect(body.get_by_role('heading', level=3)).to_have_count(len(blocks))
+        for title, _ in blocks:
+            expect(body.get_by_role('heading', name=title, exact=True)).to_be_visible()
+        expect(body.locator('.katex-error')).to_have_count(0)
+        assert not body.evaluate(
+            '(element) => element.scrollWidth > element.clientWidth',
+        ), section
+        toggle.press('Enter')
+        expect(body).to_be_hidden()
+        expect(toggle).to_be_focused()
+        print(f'{section}: шпаргалка OK', flush=True)
+    assert page.evaluate('JSON.stringify(Object.entries(localStorage))') == before
 
 
 def check_widget_updates(page):
@@ -277,6 +347,7 @@ def run(url):
         page_errors = []
         page.on('pageerror', lambda error: page_errors.append(str(error)))
         page.goto(url, wait_until='domcontentloaded')
+        check_section_cheatsheets(page)
         check_shared_lesson(context, page, url)
         check_lesson_prompt(context, page, url)
         check_lesson_theory(page, url)

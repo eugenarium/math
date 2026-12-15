@@ -1,5 +1,6 @@
 import { isUnlocked, LESSON_DONE, LESSON_STARTED, LESSON_RETURN } from '../core/store.js';
 import { dueLessons, dayNumber, DEBT_WARNING } from '../core/srs.js';
+import { SectionCheatsheet } from './SectionCheatsheet.jsx';
 
 /** 1 урок, 2–4 урока, 5+ уроков */
 const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'урок' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'урока' : 'уроков');
@@ -121,6 +122,7 @@ export function Home({ data, state, update, linkMessage, onOpen, onReview, onSet
                 );
               })}
             </ul>
+            <SectionCheatsheet section={sec} name={data.sections[sec]} />
           </details>
         );
       })}

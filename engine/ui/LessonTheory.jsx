@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Rich } from './Rich.jsx';
+import { TheoryDemo } from './TheoryDemo.jsx';
 import theory from '../../content/theory/pre.json';
 import './lessonTheory.css';
 
@@ -36,10 +37,11 @@ function Reader({ title, lesson, close }) {
           ))}
           <button type="button" onClick={() => jump(lesson.sections.length)}>Проверь себя</button>
         </details>
-        {lesson.sections.map(({ title, body }, i) => (
+        {lesson.sections.map(({ title, body, demo }, i) => (
           <section key={i}>
             <h3 ref={el => { headings.current[i] = el; }} tabIndex={-1}>{title}</h3>
             {body.map((text, j) => <Rich key={j} text={text} />)}
+            {demo && <TheoryDemo id={demo} />}
           </section>
         ))}
         <section class="theory-question">
