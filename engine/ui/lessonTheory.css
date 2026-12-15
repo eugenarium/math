@@ -1,0 +1,71 @@
+.theory-trigger {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: .79rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+body:has(.theory-reader[open]) { overflow: hidden; }
+.theory-reader {
+  width: min(100%, 640px);
+  max-width: 100%;
+  max-height: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  border: none;
+  background: var(--bg);
+  color: var(--fg);
+  overscroll-behavior: contain;
+}
+.theory-reader::backdrop { background: rgb(10 12 25 / 48%); }
+.theory-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: env(safe-area-inset-top) 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.theory-reader summary, .theory-reader button:not(.btn) {
+  cursor: pointer;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 0;
+}
+.theory-body { padding: 18px 16px calc(22px + env(safe-area-inset-bottom)); }
+.theory-body h2 { font-size: 1.4rem; line-height: 1.23; margin: 0 0 8px; }
+.theory-body h3 {
+  font-size: 1.18rem;
+  line-height: 1.35;
+  scroll-margin-top: calc(60px + env(safe-area-inset-top));
+}
+.theory-body p { line-height: 1.58; }
+.theory-body .katex { font-size: 1.07em; }
+.theory-body section { margin: 20px 0 0; }
+.theory-contents { border-bottom: 1px solid var(--line); }
+.theory-contents button { width: 100%; }
+.theory-question { background: var(--card); padding: 14px; border-radius: var(--radius); border: 1px solid var(--line); }
+.theory-question details { border-top: 1px solid var(--line); }
+.theory-question p:last-child { margin-bottom: 0; }
+@media (max-width: 380px) {
+  .topbar:has(.theory-trigger) { gap: 4px; padding-inline: 5px; }
+  .topbar:has(.theory-trigger) :is(.back, .note-btn) { min-width: 44px; }
+  .topbar:has(.theory-trigger) .title .muted { font-size: .73rem; letter-spacing: normal; overflow-wrap: anywhere; }
+  .theory-trigger { padding-inline: 5px; }
+}

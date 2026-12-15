@@ -165,7 +165,7 @@ def check_shared_lesson(context, page, url):
     link = page.locator('.lesson-share .share-link').inner_text()
     assert link == url + '#lesson/gr.basic', link
     button(page, 'Скопировать ссылку').click()
-    expect(page.locator('.lesson-share [role=status]')).to_have_text('Ссылка скопирована.')
+    expect(page.locator('.lesson-share .share [role=status]')).to_have_text('Ссылка скопирована.')
     assert page.evaluate('navigator.clipboard.readText()') == link
 
     recipient = context.new_page()
@@ -182,6 +182,8 @@ def check_shared_lesson(context, page, url):
 
 def check_lesson_prompt(context, page, url):
     page.goto(url + '#lesson/gr.basic')
+    expect(button(page, 'Скопировать промпт')).to_have_count(0)
+    button(page, 'Поделиться уроком').click()
     button(page, 'Скопировать промпт').click()
     expect(page.locator('.lesson-prompt').get_by_role('status')).to_have_text('Промпт скопирован.')
     prompt = page.evaluate('navigator.clipboard.readText()')
@@ -199,6 +201,7 @@ def check_lesson_prompt(context, page, url):
     fallback_page = context.new_page()
     fallback_page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined});")
     fallback_page.goto(url + '#lesson/op.newton')
+    button(fallback_page, 'Поделиться уроком').click()
     button(fallback_page, 'Скопировать промпт').click()
     field = fallback_page.get_by_role('textbox', name='Промпт для копирования')
     expect(field).to_be_visible()
@@ -206,6 +209,39 @@ def check_lesson_prompt(context, page, url):
     assert 'Метод Ньютона и квазиньютоновские методы' in fallback
     assert 'Графы, степени вершин' not in fallback
     fallback_page.close()
+
+
+def check_lesson_theory(page, url):
+    cards = yaml.safe_load((ROOT / 'content/cards/pre.yml').read_text())
+    for lesson_id, card in cards.items():
+        page.locator('.lesson-row').filter(has_text=card['t']).click()
+        expect(button(page, 'Скопировать промпт')).to_have_count(0)
+        button(page, 'Теория').click()
+        reader = page.get_by_role('dialog', name=card['t'])
+        expect(reader).to_be_visible()
+        expect(reader.locator('.katex-error')).to_have_count(0)
+        assert reader.locator('.katex').count(), lesson_id
+        reader.get_by_text('Содержание', exact=True).click()
+        button(reader, 'Проверь себя').click()
+        answer = reader.locator('.theory-question details p')
+        expect(answer).to_be_hidden()
+        reader.get_by_text('Сверить ответ', exact=True).click()
+        expect(answer).to_be_visible()
+        button(reader, 'Вернуться к уроку').click()
+        expect(reader).to_have_count(0)
+        button(page, 'Далее').click()
+        progress = page.get_by_role('progressbar').get_attribute('aria-valuenow')
+        button(page, 'Теория').click()
+        expect(reader).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(reader).to_have_count(0)
+        expect(page.get_by_role('progressbar')).to_have_attribute('aria-valuenow', progress)
+        button(page, 'К списку уроков').click()
+
+    page.goto(url + '#lesson/gr.basic')
+    expect(page.locator('.topbar')).to_be_visible()
+    expect(button(page, 'Теория')).to_have_count(0)
+    button(page, 'К списку уроков').click()
 
 
 def check_widget_updates(page):
@@ -243,6 +279,7 @@ def run(url):
         page.goto(url, wait_until='domcontentloaded')
         check_shared_lesson(context, page, url)
         check_lesson_prompt(context, page, url)
+        check_lesson_theory(page, url)
         check_widget_updates(page)
         assert not page_errors, page_errors
         total = 0
